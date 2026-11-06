@@ -70,6 +70,7 @@ import android.view.Window;
 import android.view.WindowManagerGlobal;
 
 import com.android.internal.content.ReferrerIntent;
+import com.android.internal.util.driftvane.DriftPixelProps;
 
 import java.io.File;
 import java.lang.annotation.Retention;
@@ -1361,6 +1362,8 @@ public class Instrumentation {
         Application app = getFactory(context.getPackageName())
                 .instantiateApplication(cl, className);
         app.attach(context);
+        // DriftVaneOS: basic Play Integrity (present a certified Pixel to GMS / Play Store)
+        DriftPixelProps.setProps(context);
         return app;
     }
     
