@@ -60,7 +60,7 @@ import kotlinx.coroutines.delay
 
 private enum class GlanceCard { MEDIA, BATTERY, ALARM }
 
-private val CardShape = RoundedCornerShape(22.dp)
+private val CardShape = RoundedCornerShape(26.dp)
 
 /** Most height the lock screen gives the stack (it sits between fingerprint and shortcuts). */
 val DriftGlanceStackMaxHeight = 96.dp

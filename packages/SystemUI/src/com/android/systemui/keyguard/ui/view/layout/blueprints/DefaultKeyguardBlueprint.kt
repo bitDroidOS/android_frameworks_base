@@ -19,6 +19,7 @@ package com.android.systemui.keyguard.ui.view.layout.blueprints
 
 import com.android.systemui.keyguard.ui.view.layout.sections.AxDynamicBarKeyguardChipSection
 import com.android.systemui.keyguard.ui.view.layout.sections.DriftGlanceStackSection
+import com.android.systemui.keyguard.ui.view.layout.sections.DriftTallClockSection
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.keyguard.shared.model.KeyguardBlueprint
 import com.android.systemui.keyguard.shared.model.KeyguardSection
@@ -73,6 +74,7 @@ constructor(
     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
     axDynamicBarKeyguardChipSection: AxDynamicBarKeyguardChipSection,
     driftGlanceStackSection: DriftGlanceStackSection,
+    driftTallClockSection: DriftTallClockSection,
 ) : KeyguardBlueprint {
     override val id: String = DEFAULT
 
@@ -93,6 +95,7 @@ constructor(
             smartspaceSection,
             aodBurnInSection,
             clockSection,
+            driftTallClockSection, // DriftVaneOS: after clockSection so it can hide the stock clock when on
             keyguardSliceViewSection,
             defaultDeviceEntrySection,
             udfpsAccessibilityOverlaySection, // Add LAST: Intentionally has z-order above others
