@@ -17,13 +17,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +77,10 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val MiniShape = RoundedCornerShape(26.dp)
+private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
+/** Opaque sheet colour, so the wallpaper never shows through the open player. */
+private val SheetBg = Color(0xFF0B0B0D)
 
 /** Docked height of the mini player (it sits in the bottom row, between the shortcuts). */
 val DriftGlanceStackMaxHeight = 56.dp
@@ -89,7 +93,7 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     val battery by repo.battery.collectAsStateWithLifecycle()
 
     if (expanded) {
-        FullscreenPlayer(repo, media, battery, modifier.fillMaxSize())
+        ExpandedSheet(repo, media, battery, modifier.fillMaxSize())
         return
     }
 
@@ -153,10 +157,10 @@ private fun MiniPlayer(
     }
 }
 
-// --------------------------------------------------------------------- full-screen player
+// --------------------------------------------------------------------- expanded half sheet
 
 @Composable
-private fun FullscreenPlayer(
+private fun ExpandedSheet(
     repo: DriftGlanceRepository,
     media: com.android.systemui.axdynamicbar.model.IslandEvent.Media?,
     battery: DriftGlanceRepository.Battery,
@@ -164,29 +168,45 @@ private fun FullscreenPlayer(
 ) {
     val cs = MaterialTheme.colorScheme
     val pager = rememberPagerState(0) { 2 }
-    Box(modifier.background(cs.surface.copy(alpha = 0.97f))) {
-        VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-            if (page == 0) NowPlayingPage(repo, media) else ChargingPage(battery)
-        }
-        // close handle
-        Box(
-            Modifier.align(Alignment.TopCenter).padding(top = 10.dp).size(40.dp)
-                .clip(CircleShape).clickable { repo.closePlayer() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.KeyboardArrowDown, null, tint = cs.onSurface, modifier = Modifier.size(26.dp))
-        }
-        // page dots
+    // Fills the screen so no touch leaks to the keyguard (no PIN), but only the bottom
+    // ~60% is the opaque player; the see-through top is the lock screen and closes on tap.
+    Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { repo.closePlayer() } }) {
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.62f)
+                .clip(SheetShape)
+                .background(SheetBg)
+                // consume taps/drags on the sheet so they don't close it or reach the keyguard
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures { _, dy -> if (dy > 14f) repo.closePlayer() }
+                }
+                .pointerInput(Unit) { detectTapGestures { } },
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            repeat(2) { i ->
-                val sel = i == pager.currentPage
-                Box(
-                    Modifier.size(if (sel) 8.dp else 6.dp).clip(CircleShape)
-                        .background(if (sel) cs.primary else cs.onSurface.copy(alpha = 0.3f))
-                )
+            // grabber / close
+            Box(
+                Modifier.padding(top = 8.dp).size(width = 40.dp, height = 24.dp)
+                    .pointerInput(Unit) { detectTapGestures { repo.closePlayer() } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.size(24.dp))
+            }
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                if (page == 0) NowPlayingPage(repo, media) else ChargingPage(battery)
+            }
+            Row(
+                Modifier.padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                repeat(2) { i ->
+                    val sel = i == pager.currentPage
+                    Box(
+                        Modifier.size(if (sel) 8.dp else 6.dp).clip(CircleShape)
+                            .background(if (sel) cs.primary else Color.White.copy(alpha = 0.3f))
+                    )
+                }
             }
         }
     }
@@ -197,57 +217,58 @@ private fun NowPlayingPage(
     repo: DriftGlanceRepository,
     media: com.android.systemui.axdynamicbar.model.IslandEvent.Media?,
 ) {
-    val cs = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxSize().padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         if (media == null) {
-            Text("Nothing playing", color = cs.onSurfaceVariant, fontSize = 16.sp)
+            Text("Nothing playing", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp)
             return
         }
         val art = rememberArt(media.albumArt)
-        Vinyl(art, media.isPlaying, 220.dp)
-        Spacer(Modifier.height(28.dp))
-        Text(media.track, color = cs.onSurface, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+        Vinyl(art, media.isPlaying, 170.dp)
+        Spacer(Modifier.height(22.dp))
+        Text(media.track, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth())
         if (media.artist.isNotBlank()) {
-            Text(media.artist, color = cs.onSurfaceVariant, fontSize = 15.sp, maxLines = 1,
+            Text(media.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth())
         }
         if (media.outputDeviceName.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Headphones, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Headphones, null, tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(media.outputDeviceName, color = cs.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                Text(media.outputDeviceName, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp,
+                    maxLines = 1)
             }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(18.dp))
         SeekBar(repo, media)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CtlIcon(Icons.Filled.Shuffle, 22.dp, cs.onSurfaceVariant) {}
-            CtlIcon(Icons.Filled.SkipPrevious, 34.dp, cs.onSurface) { repo.skipPrev() }
+            CtlIcon(Icons.Filled.Shuffle, 22.dp, Color.White.copy(alpha = 0.7f)) {}
+            CtlIcon(Icons.Filled.SkipPrevious, 32.dp, Color.White) { repo.skipPrev() }
             Box(
-                Modifier.size(64.dp).clip(CircleShape).background(cs.primary)
+                Modifier.size(62.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
                     .clickable { repo.togglePlayPause() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (media.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    null, tint = cs.onPrimary, modifier = Modifier.size(30.dp),
+                    null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp),
                 )
             }
-            CtlIcon(Icons.Filled.SkipNext, 34.dp, cs.onSurface) { repo.skipNext() }
-            CtlIcon(Icons.Filled.Repeat, 22.dp, cs.onSurfaceVariant) {}
+            CtlIcon(Icons.Filled.SkipNext, 32.dp, Color.White) { repo.skipNext() }
+            CtlIcon(Icons.Filled.Repeat, 22.dp, Color.White.copy(alpha = 0.7f)) {}
         }
     }
 }
@@ -257,7 +278,6 @@ private fun SeekBar(
     repo: DriftGlanceRepository,
     media: com.android.systemui.axdynamicbar.model.IslandEvent.Media,
 ) {
-    val cs = MaterialTheme.colorScheme
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val value = if (dragging) dragValue else media.progress.coerceIn(0f, 1f)
@@ -272,8 +292,8 @@ private fun SeekBar(
             valueRange = 0f..1f,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(fmt((value * media.duration).toLong()), color = cs.onSurfaceVariant, fontSize = 11.sp)
-            Text(fmt(media.duration), color = cs.onSurfaceVariant, fontSize = 11.sp)
+            Text(fmt((value * media.duration).toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+            Text(fmt(media.duration), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
         }
     }
 }
@@ -282,50 +302,46 @@ private fun SeekBar(
 private fun ChargingPage(b: DriftGlanceRepository.Battery) {
     val cs = MaterialTheme.colorScheme
     val pulse by rememberInfiniteTransition("charge").animateFloat(
-        0.35f, 1f,
+        0.4f, 1f,
         infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
         label = "pulse",
     )
-    val ringAlpha = if (b.plugged) pulse else 1f
+    val fillAlpha = if (b.plugged) pulse else 1f
+    val fillColor = if (b.level <= 15 && !b.plugged) cs.error else cs.primary
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.size(170.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)))
             Box(
-                Modifier.size(200.dp).clip(CircleShape)
-                    .background(cs.surfaceContainerHighest)
-            )
-            Box(
-                Modifier.fillMaxWidth().size(200.dp).clip(CircleShape)
-                    .graphicsLayer { alpha = ringAlpha }
+                Modifier.size(170.dp).clip(CircleShape).graphicsLayer { alpha = fillAlpha }
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
                             (1f - b.level / 100f).coerceIn(0f, 1f) to Color.Transparent,
-                            (1f - b.level / 100f).coerceIn(0f, 1f) to
-                                (if (b.level <= 15 && !b.plugged) cs.error else cs.primary),
-                            1f to (if (b.level <= 15 && !b.plugged) cs.error else cs.primary),
+                            (1f - b.level / 100f).coerceIn(0f, 1f) to fillColor,
+                            1f to fillColor,
                         )
                     )
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (b.plugged) {
-                    Icon(Icons.Filled.BatteryChargingFull, null, tint = cs.onPrimary,
-                        modifier = Modifier.size(28.dp))
+                    Icon(Icons.Filled.BatteryChargingFull, null, tint = Color.White,
+                        modifier = Modifier.size(26.dp))
                 }
-                Text("${b.level}%", color = cs.onPrimary, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                Text("${b.level}%", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
             when {
                 b.full -> "Charged"
                 b.plugged -> "Charging"
                 else -> "On battery"
             },
-            color = cs.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
         )
     }
 }
@@ -367,7 +383,6 @@ private fun Vinyl(art: ImageBitmap?, playing: Boolean, size: Dp) {
             Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = 0.6f),
                 modifier = Modifier.size(size * 0.3f))
         }
-        // center label + spindle hole, so it reads as a record
         Box(Modifier.size(size * 0.30f).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)))
         Box(Modifier.size(size * 0.07f).clip(CircleShape).background(Color.White.copy(alpha = 0.6f)))
     }

@@ -94,8 +94,13 @@ constructor(
 
             setVisibility(viewId, if (on) View.VISIBLE else View.GONE)
 
-            // DriftVaneOS: drop the lock/charging indication text so it never crowds the mini player
-            if (on) setVisibility(R.id.keyguard_indication_area, View.GONE)
+            // DriftVaneOS: drop the lock/charging/"unlocked by face" indication text. Use alpha
+            // (not GONE) because the indication controller re-asserts the view's visibility at
+            // runtime, but never touches its alpha.
+            if (on) {
+                setAlpha(R.id.keyguard_indication_area, 0f)
+                setVisibility(R.id.keyguard_indication_area, View.INVISIBLE)
+            }
         }
     }
 
