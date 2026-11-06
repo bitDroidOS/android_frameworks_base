@@ -210,9 +210,14 @@ constructor(
         panelLifecycleOwner = lifecycleOwner
 
         val isCurrentlyExpanded = viewModel.isExpanded.value
+        // DriftVaneOS: no FLAG_LAYOUT_INSET_DECOR. On a TYPE_STATUS_BAR_SUB_PANEL window
+        // that is added/resized/removed as the pill updates, that flag makes the window
+        // manager recompute the display's content insets, which forces the foreground app
+        // to relayout and snaps its scroll position back to the top (the crDroid dynamic
+        // bar scroll-reset bug). The pill offsets itself below the status bar with its own
+        // statusBarHeightPx padding, so it doesn't need decor-inset layout.
         val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR or
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
             WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
             if (isCurrentlyExpanded) 0
