@@ -145,12 +145,26 @@ constructor(
             .distinctUntilChanged()
             .stateIn(scope, SharingStarted.Eagerly, false)
 
+    // ------------------------------------------------------------------ full-screen player
+    private val _playerExpanded = MutableStateFlow(false)
+    val playerExpanded: StateFlow<Boolean> = _playerExpanded.asStateFlow()
+
+    fun openPlayer() {
+        _playerExpanded.value = true
+    }
+
+    fun closePlayer() {
+        _playerExpanded.value = false
+    }
+
     // ------------------------------------------------------------------ actions
     fun togglePlayPause() = media.togglePlayPause()
 
     fun skipNext() = media.skipNext()
 
     fun skipPrev() = media.skipPrev()
+
+    fun seekTo(positionMs: Long) = media.seekTo(positionMs)
 
     fun openMusic() = media.openMediaApp()
 

@@ -14,7 +14,6 @@ import com.android.compose.theme.PlatformTheme
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.driftvane.glance.DriftGlanceRepository
 import com.android.systemui.driftvane.glance.DriftGlanceStack
-import com.android.systemui.driftvane.glance.DriftGlanceStackMaxHeight
 import com.android.systemui.keyguard.domain.interactor.KeyguardBlueprintInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardSection
 import com.android.systemui.res.R
@@ -23,13 +22,16 @@ import dagger.Lazy
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
- * DriftVaneOS: the glance stack. Swipeable cards (music, battery, next alarm) that sit right
- * below the fingerprint icon (which is drawn over the under-display sensor) and above the
- * bottom shortcut buttons.
+ * DriftVaneOS: the lock screen media surface. Docked it's a compact mini player that sits in the
+ * bottom row between the two shortcut buttons (spinning vinyl art, title, play/pause). Tapping or
+ * swiping it up opens a full-screen player (seek bar, controls) with a charging page you can swipe
+ * to. Expanding to full screen only re-lays out this one view; it never touches the PIN,
+ * fingerprint, or bouncer, so it can't lock anyone out.
  */
 class DriftGlanceStackSection
 @Inject
@@ -46,7 +48,11 @@ constructor(
     private fun dp(v: Float): Int = (v * context.resources.displayMetrics.density + 0.5f).toInt()
 
     override fun addViews(constraintLayout: ConstraintLayout) {
-        val view = AxComposeView(context).apply { id = viewId }
+        val view = AxComposeView(context).apply {
+            id = viewId
+            // draw above the clock / notifications / shortcuts, so the full-screen player covers them
+            translationZ = 200f
+        }
         constraintLayout.addView(view)
     }
 
@@ -54,34 +60,42 @@ constructor(
         val view: AxComposeView = constraintLayout.requireViewById(viewId)
         view.setContent { PlatformTheme { DriftGlanceStack(repo) } }
 
-        // Turning the switch on/off re-lays out the lock screen (gives notifications the
-        // space back, or takes it).
+        // re-lay out when turned on/off or when the player opens/closes (docked <-> full screen)
         settingJob?.cancel()
         settingJob =
             scope.launch {
-                repo.enabled.drop(1).collect {
-                    blueprintInteractor.get().refreshBlueprint()
-                }
+                combine(repo.enabled, repo.playerExpanded) { on, exp -> on to exp }
+                    .drop(1)
+                    .collect { blueprintInteractor.get().refreshBlueprint() }
             }
     }
 
     override fun applyConstraints(constraintSet: ConstraintSet) {
         val on = repo.enabled.value
-        val side = dp(16f)
+        val expanded = repo.playerExpanded.value
+        val gap = dp(10f)
         constraintSet.apply {
-            // Below the fingerprint icon (drawn over the sensor) and above the bottom shortcut
-            // buttons, so it never covers either. Card height follows the space there.
             constrainWidth(viewId, ConstraintSet.MATCH_CONSTRAINT)
             constrainHeight(viewId, ConstraintSet.MATCH_CONSTRAINT)
-            constrainMaxHeight(viewId, dp(DriftGlanceStackMaxHeight.value))
-            connect(viewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, side)
-            connect(viewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, side)
-            connect(viewId, ConstraintSet.TOP, R.id.device_entry_icon_view, ConstraintSet.BOTTOM, dp(20f))
-            connect(viewId, ConstraintSet.BOTTOM, R.id.start_button, ConstraintSet.TOP, dp(6f))
-            // Float lower in the gap so it clears the fingerprint icon but still
-            // doesn't reach the shortcut buttons.
-            setVerticalBias(viewId, 0.4f)
+
+            if (on && expanded) {
+                // full-screen player
+                connect(viewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                connect(viewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                connect(viewId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                connect(viewId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+            } else {
+                // docked mini player: in the bottom row, between the two shortcut buttons
+                connect(viewId, ConstraintSet.START, R.id.start_button, ConstraintSet.END, gap)
+                connect(viewId, ConstraintSet.END, R.id.end_button, ConstraintSet.START, gap)
+                connect(viewId, ConstraintSet.TOP, R.id.start_button, ConstraintSet.TOP)
+                connect(viewId, ConstraintSet.BOTTOM, R.id.start_button, ConstraintSet.BOTTOM)
+            }
+
             setVisibility(viewId, if (on) View.VISIBLE else View.GONE)
+
+            // DriftVaneOS: drop the lock/charging indication text so it never crowds the mini player
+            if (on) setVisibility(R.id.keyguard_indication_area, View.GONE)
         }
     }
 
