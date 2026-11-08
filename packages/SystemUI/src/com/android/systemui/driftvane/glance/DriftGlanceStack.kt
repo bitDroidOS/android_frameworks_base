@@ -5,6 +5,23 @@
 
 package com.android.systemui.driftvane.glance
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.animation.core.LinearEasing
@@ -105,12 +122,12 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     val alpha by animateFloatAsState(if (show) 1f else 0f, label = "driftMiniAlpha")
     if (alpha <= 0f) return
 
-    // DriftVaneOS: show a charging pill in the docked spot for 5s when plugged in.
+    // DriftVaneOS: show a charging pill in the docked spot for 2s when plugged in.
     var justPlugged by remember { mutableStateOf(false) }
     LaunchedEffect(battery.plugged) {
         if (battery.plugged) {
             justPlugged = true
-            delay(5000)
+            delay(2000)
             justPlugged = false
         } else {
             justPlugged = false
@@ -129,41 +146,102 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
         enabled = show,
         onOpen = { if (show) repo.openPlayer() },
         onToggle = { repo.togglePlayPause() },
+        onNext = { repo.skipNext() },
+        onPrev = { repo.skipPrev() },
+        onLongPress = { repo.openMusic() },
         modifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
     )
 }
 
 // --------------------------------------------------------------------- mini player
 
+/**
+ * Docked mini player. Tap or swipe up to open the full player, swipe left/right to skip,
+ * long-press to open the music app. The content follows your finger while you swipe.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MiniPlayer(
     media: com.android.systemui.axdynamicbar.model.IslandEvent.Media,
     enabled: Boolean,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
+    onNext: () -> Unit,
+    onPrev: () -> Unit,
+    onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val art = rememberArt(media.albumArt)
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val dragX = remember { Animatable(0f) }
     Row(
         modifier
             .fillMaxSize()
             .clip(MiniShape)
             .background(Color.Black.copy(alpha = 0.42f))
             .pointerInput(enabled) {
-                if (enabled) detectVerticalDragGestures { _, dy -> if (dy < -6f) onOpen() }
+                if (enabled) {
+                    var tx = 0f
+                    var ty = 0f
+                    detectDragGestures(
+                        onDragStart = { tx = 0f; ty = 0f },
+                        onDragEnd = {
+                            when {
+                                ty < -40f && abs(ty) > abs(tx) -> onOpen()
+                                tx < -70f -> {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onNext()
+                                }
+                                tx > 70f -> {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPrev()
+                                }
+                            }
+                            scope.launch { dragX.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f)) }
+                        },
+                        onDragCancel = { scope.launch { dragX.animateTo(0f) } },
+                    ) { change, d ->
+                        change.consume()
+                        tx += d.x
+                        ty += d.y
+                        scope.launch { dragX.snapTo((tx * 0.5f).coerceIn(-60f, 60f)) }
+                    }
+                }
             }
-            .clickable(enabled = enabled, onClick = onOpen)
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onOpen,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                },
+            )
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Vinyl(art, media.isPlaying, 36.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(media.track, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (media.artist.isNotBlank()) {
-                Text(media.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.weight(1f).graphicsLayer {
+                translationX = dragX.value
+                alpha = 1f - abs(dragX.value) / 150f
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Vinyl(art, media.isPlaying, 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Crossfade(
+                targetState = media.track to media.artist,
+                label = "miniTrack",
+                modifier = Modifier.weight(1f),
+            ) { (track, artist) ->
+                Column {
+                    Text(track, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (artist.isNotBlank()) {
+                        Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
         Box(
@@ -190,43 +268,85 @@ private fun ExpandedSheet(
 ) {
     val cs = MaterialTheme.colorScheme
     val pager = rememberPagerState(0) { 2 }
-    // DriftVaneOS: smooth open — the sheet slides up and fades in.
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val slide by animateDpAsState(
-        if (shown) 0.dp else 460.dp,
-        tween(280, easing = FastOutSlowInEasing), label = "sheetSlide",
-    )
-    val fade by animateFloatAsState(if (shown) 1f else 0f, tween(260), label = "sheetFade")
-    // Fills the screen so no touch leaks to the keyguard (no PIN), but only the bottom
-    // ~60% is the opaque player; the see-through top is the lock screen and closes on tap.
-    Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { repo.closePlayer() } }) {
+    val scope = rememberCoroutineScope()
+    // 0 = closed (off the bottom), 1 = open. Springs open with a little overshoot.
+    val prog = remember { Animatable(0f) }
+    var closing by remember { mutableStateOf(false) }
+    var sheetH by remember { mutableStateOf(1f) }
+    LaunchedEffect(Unit) { prog.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 320f)) }
+    // Animate out first, then tell the repository; the view only goes back to docked after.
+    val close: () -> Unit = {
+        if (!closing) {
+            closing = true
+            scope.launch {
+                prog.animateTo(0f, tween(240, easing = FastOutLinearInEasing))
+                repo.closePlayer()
+            }
+        }
+    }
+    val art = rememberArt(media?.albumArt)
+    val tint = remember(art) { artTint(art) }
+    val p = prog.value
+    val pc = p.coerceIn(0f, 1f)
+    // Fills the screen so no touch leaks to the keyguard (no PIN). The top dims a little
+    // and closes the player when tapped.
+    Box(
+        modifier.fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.38f * pc))
+            .pointerInput(Unit) { detectTapGestures { close() } }
+    ) {
         Column(
             Modifier.align(Alignment.BottomCenter)
-                .offset(y = slide)
-                .graphicsLayer { alpha = fade }
                 .fillMaxWidth()
                 .fillMaxHeight(0.62f)
-                .clip(SheetShape)
-                .background(SheetBg)
-                // consume taps/drags on the sheet so they don't close it or reach the keyguard
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures { _, dy -> if (dy > 14f) repo.closePlayer() }
+                .onSizeChanged { sheetH = it.height.toFloat().coerceAtLeast(1f) }
+                .graphicsLayer {
+                    translationY = (1f - p) * sheetH
+                    val sc = 0.94f + 0.06f * pc
+                    scaleX = sc
+                    scaleY = sc
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    alpha = (pc * 1.5f).coerceIn(0f, 1f)
                 }
+                .clip(SheetShape)
+                // opaque, tinted with the album art's color
+                .background(Brush.verticalGradient(listOf(tint, SheetBg)))
+                // drag the sheet down to close; it follows your finger and snaps back if you let go early
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (prog.value < 0.78f) close()
+                            else scope.launch { prog.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 400f)) }
+                        },
+                        onDragCancel = { scope.launch { prog.animateTo(1f) } },
+                    ) { change, dy ->
+                        change.consume()
+                        if (!closing) scope.launch { prog.snapTo((prog.value - dy / sheetH).coerceIn(0f, 1f)) }
+                    }
+                }
+                // consume taps on the sheet so they don't close it or reach the keyguard
                 .pointerInput(Unit) { detectTapGestures { } },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // grabber / close
             Box(
-                Modifier.padding(top = 8.dp).size(width = 40.dp, height = 24.dp)
-                    .pointerInput(Unit) { detectTapGestures { repo.closePlayer() } },
+                Modifier.padding(top = 8.dp).size(width = 48.dp, height = 24.dp)
+                    .pointerInput(Unit) { detectTapGestures { close() } },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier.size(24.dp))
+                Box(Modifier.size(width = 36.dp, height = 4.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.45f)))
             }
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                if (page == 0) NowPlayingPage(repo, media) else ChargingPage(battery)
+            // content arrives a beat after the sheet
+            val enter = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f)
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                    alpha = enter
+                    translationY = (1f - enter) * 40.dp.toPx()
+                },
+            ) { page ->
+                if (page == 0) NowPlayingPage(repo, media, enter) else ChargingPage(battery)
             }
             Row(
                 Modifier.padding(bottom = 10.dp),
@@ -244,10 +364,22 @@ private fun ExpandedSheet(
     }
 }
 
+/** A dark, opaque tint taken from the album art (average color), so white text stays readable. */
+private fun artTint(art: ImageBitmap?): Color {
+    if (art == null) return SheetBg
+    return try {
+        val one = android.graphics.Bitmap.createScaledBitmap(art.asAndroidBitmap(), 1, 1, true)
+        lerp(Color(one.getPixel(0, 0)), Color.Black, 0.55f).copy(alpha = 1f)
+    } catch (e: Throwable) {
+        SheetBg
+    }
+}
+
 @Composable
 private fun NowPlayingPage(
     repo: DriftGlanceRepository,
     media: com.android.systemui.axdynamicbar.model.IslandEvent.Media?,
+    enter: Float = 1f,
 ) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 28.dp),
@@ -259,15 +391,26 @@ private fun NowPlayingPage(
             return
         }
         val art = rememberArt(media.albumArt)
-        Vinyl(art, media.isPlaying, 170.dp)
+        Box(Modifier.graphicsLayer {
+            val sc = 0.7f + 0.3f * enter
+            scaleX = sc
+            scaleY = sc
+            rotationZ = (1f - enter) * -40f
+        }) {
+            Vinyl(art, media.isPlaying, 170.dp)
+        }
         Spacer(Modifier.height(22.dp))
-        Text(media.track, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth())
-        if (media.artist.isNotBlank()) {
-            Text(media.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth())
+        Crossfade(targetState = media.track to media.artist, label = "sheetTrack") { (track, artist) ->
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(track, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth())
+                if (artist.isNotBlank()) {
+                    Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth())
+                }
+            }
         }
         if (media.outputDeviceName.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
@@ -414,14 +557,20 @@ private fun CtlIcon(icon: ImageVector, size: Dp, tint: Color, onClick: () -> Uni
 
 @Composable
 private fun Vinyl(art: ImageBitmap?, playing: Boolean, size: Dp) {
-    val spin by rememberInfiniteTransition("vinyl").animateFloat(
-        0f, 360f,
-        infiniteRepeatable(tween(9000, easing = LinearEasing)),
-        label = "spin",
-    )
-    val angle = if (playing) spin else 0f
+    // keeps its angle: spins while playing, coasts to a stop on pause (like a real record)
+    val angle = remember { Animatable(0f) }
+    LaunchedEffect(playing) {
+        if (playing) {
+            while (true) {
+                angle.snapTo(angle.value % 360f)
+                angle.animateTo(angle.value + 360f, tween(9000, easing = LinearEasing))
+            }
+        } else {
+            angle.animateTo(angle.value + 30f, tween(700, easing = LinearOutSlowInEasing))
+        }
+    }
     Box(
-        Modifier.size(size).clip(CircleShape).graphicsLayer { rotationZ = angle },
+        Modifier.size(size).clip(CircleShape).graphicsLayer { rotationZ = angle.value },
         contentAlignment = Alignment.Center,
     ) {
         if (art != null) {
