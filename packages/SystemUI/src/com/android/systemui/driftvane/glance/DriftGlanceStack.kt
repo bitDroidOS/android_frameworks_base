@@ -179,7 +179,7 @@ private fun MiniPlayer(
         modifier
             .fillMaxSize()
             .clip(MiniShape)
-            .background(Color.Black.copy(alpha = 0.42f))
+            .background(Color(0xFF111114))
             .pointerInput(enabled) {
                 if (enabled) {
                     var tx = 0f
@@ -531,7 +531,7 @@ private fun ChargingPill(b: DriftGlanceRepository.Battery, modifier: Modifier = 
         label = "cp",
     )
     Row(
-        modifier.fillMaxSize().clip(MiniShape).background(Color.Black.copy(alpha = 0.42f))
+        modifier.fillMaxSize().clip(MiniShape).background(Color(0xFF111114))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
