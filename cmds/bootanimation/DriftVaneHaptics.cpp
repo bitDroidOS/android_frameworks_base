@@ -4,8 +4,8 @@
  */
 
 // DriftVaneOS: haptics for the boot animation.
-//   part0 frame 24: DRIFT crashes down        -> strong hit
-//   part0 frame 86: VANE smashes into it      -> strong hit
+//   part0 frame 141: the vane slams into the logo -> strong hit
+//   part0 frame 197: "OS" drops into the wordmark -> strong hit
 //   (the one subtle tick while loading comes from SystemUI when it starts)
 // Talks to the vibrator HAL directly (the framework isn't up yet). If anything is missing,
 // it does nothing.
@@ -30,8 +30,8 @@ using aidl::android::hardware::vibrator::IVibrator;
 
 namespace {
 
-constexpr size_t kDriftFrame = 24;
-constexpr size_t kVaneFrame = 86;
+constexpr size_t kDriftFrame = 141;
+constexpr size_t kVaneFrame = 197;
 
 std::shared_ptr<IVibrator> vibrator() {
     // Keep looking until the vibrator HAL is up (it may start after the boot animation does).
