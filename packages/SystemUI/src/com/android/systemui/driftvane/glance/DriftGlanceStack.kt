@@ -10,6 +10,8 @@ import android.graphics.drawable.Drawable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +78,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val MiniShape = RoundedCornerShape(26.dp)
@@ -99,6 +104,23 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
 
     val alpha by animateFloatAsState(if (show) 1f else 0f, label = "driftMiniAlpha")
     if (alpha <= 0f) return
+
+    // DriftVaneOS: show a charging pill in the docked spot for 5s when plugged in.
+    var justPlugged by remember { mutableStateOf(false) }
+    LaunchedEffect(battery.plugged) {
+        if (battery.plugged) {
+            justPlugged = true
+            delay(5000)
+            justPlugged = false
+        } else {
+            justPlugged = false
+        }
+    }
+    if (justPlugged) {
+        ChargingPill(battery, modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
+        return
+    }
+
     val m = media
     if (m == null || m.track.isBlank()) return
 
@@ -168,11 +190,21 @@ private fun ExpandedSheet(
 ) {
     val cs = MaterialTheme.colorScheme
     val pager = rememberPagerState(0) { 2 }
+    // DriftVaneOS: smooth open — the sheet slides up and fades in.
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val slide by animateDpAsState(
+        if (shown) 0.dp else 460.dp,
+        tween(280, easing = FastOutSlowInEasing), label = "sheetSlide",
+    )
+    val fade by animateFloatAsState(if (shown) 1f else 0f, tween(260), label = "sheetFade")
     // Fills the screen so no touch leaks to the keyguard (no PIN), but only the bottom
     // ~60% is the opaque player; the see-through top is the lock screen and closes on tap.
     Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { repo.closePlayer() } }) {
         Column(
             Modifier.align(Alignment.BottomCenter)
+                .offset(y = slide)
+                .graphicsLayer { alpha = fade }
                 .fillMaxWidth()
                 .fillMaxHeight(0.62f)
                 .clip(SheetShape)
@@ -347,6 +379,28 @@ private fun ChargingPage(b: DriftGlanceRepository.Battery) {
 }
 
 // --------------------------------------------------------------------- pieces
+
+@Composable
+private fun ChargingPill(b: DriftGlanceRepository.Battery, modifier: Modifier = Modifier) {
+    val pulse by rememberInfiniteTransition("cpill").animateFloat(
+        0.4f, 1f,
+        infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+        label = "cp",
+    )
+    Row(
+        modifier.fillMaxSize().clip(MiniShape).background(Color.Black.copy(alpha = 0.42f))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Filled.BatteryChargingFull, null, tint = Color.White.copy(alpha = pulse),
+            modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("${b.level}% · Charging", color = Color.White, fontSize = 13.sp,
+            fontWeight = FontWeight.Medium)
+    }
+}
+
 
 @Composable
 private fun CtlIcon(icon: ImageVector, size: Dp, tint: Color, onClick: () -> Unit) {
