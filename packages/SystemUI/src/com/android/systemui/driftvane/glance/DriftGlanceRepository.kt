@@ -205,6 +205,23 @@ constructor(
         _playerExpanded.value = false
     }
 
+    // bitDroid: turning the screen off folds the player back into the small stack, so it isn't
+    // still open the next time you look at the lock screen
+    init {
+        try {
+            broadcastDispatcher.registerReceiver(
+                object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: Context?, i: android.content.Intent?) {
+                        _playerExpanded.value = false
+                    }
+                },
+                android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF),
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "couldn't watch screen off", e)
+        }
+    }
+
     // ------------------------------------------------------------------ actions
     fun togglePlayPause() = media.togglePlayPause()
 
