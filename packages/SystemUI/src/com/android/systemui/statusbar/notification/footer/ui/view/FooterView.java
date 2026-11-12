@@ -346,6 +346,15 @@ public class FooterView extends StackScrollerDecorView {
 
         mClearAllButton.setBackground(clearAllBg);
         mClearAllButton.setTextColor(onSurface);
+        // bitDroid: Clear all is a lilac pill (the wallpaper's primary tone)
+        try {
+            final Drawable bitClear = theme.getDrawable(R.drawable.notif_footer_btn_background);
+            bitClear.setColorFilter(new PorterDuffColorFilter(
+                    mContext.getColor(android.R.color.system_accent1_200), SRC_ATOP));
+            mClearAllButton.setBackground(bitClear);
+            mClearAllButton.setTextColor(mContext.getColor(android.R.color.system_accent1_800));
+        } catch (Exception ignored) {
+        }
 
         mSettingsButton.setBackground(settingsBg);
         mSettingsButton.setCompoundDrawableTintList(ColorStateList.valueOf(onSurface));

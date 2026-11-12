@@ -664,7 +664,31 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         }
     }
 
+    // bitDroid: Bloom cards: conversations on the primary tone, the rest on the secondary tone
+    @Override
+    protected void updateColors() {
+        super.updateColors();
+        int c = com.android.systemui.driftvane.BitNotifColors.card(mContext, bitIsPerson());
+        mNormalColor = c;
+        mOpaqueColor = c;
+    }
+
+    private boolean bitIsPerson() {
+        try {
+            return mEntryAdapter != null && mEntryAdapter.getPeopleNotificationType() != 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public void onNotificationUpdated() {
+        // bitDroid: pick the card tone once we know whether it's a conversation
+        int bitCard = com.android.systemui.driftvane.BitNotifColors.card(mContext, bitIsPerson());
+        if (bitCard != mNormalColor) {
+            mNormalColor = bitCard;
+            mOpaqueColor = bitCard;
+            updateBackgroundTint();
+        }
         if (mIsSummaryWithChildren) {
             Trace.beginSection("ExpNotRow#onNotifUpdated (summary)");
         } else {
