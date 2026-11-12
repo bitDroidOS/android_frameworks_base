@@ -150,12 +150,13 @@ private fun GlanceBarPill(
             .clip(BarShape)
             // the pill hugs its content and glides to a new width when the title changes
             .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 420f))
+            // the outline belongs to the pill itself, so the gradient always ends exactly on it
+            .border(1.dp, Color.White.copy(alpha = 0.18f), BarShape)
     ) {
         // matchParentSize: the gradient only covers the pill, never more
         GlowBackground(Modifier.matchParentSize(), tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
         Row(
             Modifier
-                .border(1.dp, Color.White.copy(alpha = 0.18f), BarShape)
                 .pointerInput(Unit) {
                     var tx = 0f
                     detectHorizontalDragGestures(
