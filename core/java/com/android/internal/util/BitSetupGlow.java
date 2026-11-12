@@ -17,6 +17,7 @@ import android.graphics.Color;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 
 import java.util.Set;
 
@@ -75,6 +76,25 @@ public final class BitSetupGlow {
     @SuppressWarnings("deprecation")
     private static void clearBars(Window w) {
         try {
+            // let the window (and so the Glow) reach behind the status bar, the navigation bar
+            // and the camera cutout; the page content still stays inside the bars
+            WindowManager.LayoutParams lp = w.getAttributes();
+            boolean changed = false;
+            if ((lp.flags & WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS) == 0) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            }
+            if ((lp.flags & (WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                    | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)) != 0) {
+                w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                        | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+            }
+            if (lp.layoutInDisplayCutoutMode
+                    == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT) {
+                lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                changed = true;
+            }
+            if (changed) w.setAttributes(lp);
             if (w.getStatusBarColor() != 0) w.setStatusBarColor(0);
             if (w.getNavigationBarColor() != 0) w.setNavigationBarColor(0);
             w.setNavigationBarDividerColor(0);
