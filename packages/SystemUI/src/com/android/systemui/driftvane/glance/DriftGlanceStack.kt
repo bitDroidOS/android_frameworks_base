@@ -422,7 +422,7 @@ private fun ExpandedSheet(
                     translationY = (1f - enter) * 40.dp.toPx()
                 },
             ) { page ->
-                if (page == 0) TilesPlayerPage(repo, media, enter) else ChargingPage(battery)
+                if (page == 0) BloomCardPlayerPage(repo, media, enter) else ChargingPage(battery)
             }
             Row(
                 Modifier.padding(bottom = 10.dp),

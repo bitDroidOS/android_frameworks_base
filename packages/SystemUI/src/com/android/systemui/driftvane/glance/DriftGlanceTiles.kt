@@ -335,3 +335,192 @@ private fun time(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0L)
     return "%d:%02d".format(s / 60, s % 60)
 }
+
+// ------------------------------------------------------------------------------- Bloom card
+
+/**
+ * bitDroid: the lock screen player as one Bloom card. Big album art, the song, a wavy seek line
+ * you can drag, and a row of Material You buttons: the app's own two extra actions (often
+ * shuffle and repeat) on the ends, round skip buttons, and a wide pill play / pause.
+ */
+@Composable
+internal fun BloomCardPlayerPage(
+    repo: DriftGlanceRepository,
+    media: com.android.systemui.axdynamicbar.model.IslandEvent.Media?,
+    enter: Float = 1f,
+) {
+    val t = tileTones()
+    val context = LocalContext.current
+    val conf = LocalConfiguration.current
+    val (card, onCard) = remember(conf) {
+        fun g(id: Int, fb: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fb) }
+        g(android.R.color.system_accent1_700, 0xFF4F378B) to g(android.R.color.system_accent1_100, 0xFFEADDFF)
+    }
+    if (media == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Nothing playing", color = t.onSurface.copy(alpha = 0.7f), fontSize = 16.sp)
+        }
+        return
+    }
+    val art = rememberArt(media.albumArt)
+    fun stagger(i: Int) = ((enter - i * 0.08f) / 0.7f).coerceIn(0f, 1f)
+    Box(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().pop(stagger(0)).clip(RoundedCornerShape(32.dp)).background(card).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // album art: square, as big as the card allows
+            Tile(t.secondary, Modifier.weight(1f, fill = false).aspectRatio(1f).pop(stagger(1)), corner = 26.dp,
+                onClick = { repo.openMusic() }) {
+                AnimatedContent(
+                    targetState = art,
+                    transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(400)) },
+                    label = "cardArt",
+                ) { a ->
+                    if (a != null) {
+                        Image(a, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    } else {
+                        Box(
+                            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(t.primary, t.tertiary))),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Filled.MusicNote, null, tint = t.onPrimary, modifier = Modifier.size(64.dp)) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth().pop(stagger(2)), verticalAlignment = Alignment.CenterVertically) {
+                AnimatedContent(
+                    targetState = media.track to media.artist,
+                    transitionSpec = {
+                        (fadeIn(tween(240)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 400f)) { it / 2 }) togetherWith
+                            (fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 2 })
+                    },
+                    label = "cardTrack",
+                    modifier = Modifier.weight(1f),
+                ) { (track, artist) ->
+                    Column {
+                        Text(track, color = onCard, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (artist.isNotBlank()) {
+                            Text(artist, color = onCard.copy(alpha = 0.75f), fontSize = 14.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                EqBars(media.isPlaying, Modifier.height(16.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            WavySeek(repo, media, t.primary, onCard, Modifier.fillMaxWidth().pop(stagger(3)))
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().pop(stagger(4)),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val extras = media.customActions.take(2)
+                ExtraAction(extras.getOrNull(0), onCard) { repo.media.sendCustomAction(it) }
+                Tile(t.tertiary, Modifier.size(54.dp), corner = 27.dp, onClick = { repo.skipPrev() }) {
+                    Icon(Icons.Filled.SkipPrevious, "Previous", tint = t.onTertiary, modifier = Modifier.size(26.dp))
+                }
+                val corner by animateDpAsState(if (media.isPlaying) 20.dp else 32.dp, spring(dampingRatio = 0.5f, stiffness = 500f), label = "cardPlay")
+                Tile(t.primary, Modifier.width(96.dp).height(64.dp), corner = corner, onClick = { repo.togglePlayPause() }) {
+                    PlayPauseIcon(media.isPlaying, t.onPrimary, 30.dp)
+                }
+                Tile(t.tertiary, Modifier.size(54.dp), corner = 27.dp, onClick = { repo.skipNext() }) {
+                    Icon(Icons.Filled.SkipNext, "Next", tint = t.onTertiary, modifier = Modifier.size(26.dp))
+                }
+                ExtraAction(extras.getOrNull(1), onCard) { repo.media.sendCustomAction(it) }
+            }
+        }
+    }
+}
+
+/** One of the app's own buttons (shuffle, repeat, like...), small and round; empty space if none. */
+@Composable
+private fun ExtraAction(
+    action: com.android.systemui.axdynamicbar.model.IslandEvent.MediaCustomAction?,
+    tint: Color,
+    onSend: (String) -> Unit,
+) {
+    if (action == null) {
+        Spacer(Modifier.size(40.dp))
+        return
+    }
+    val icon = rememberArt(action.icon)
+    Tile(Color.White.copy(alpha = 0.12f), Modifier.size(40.dp), corner = 20.dp, onClick = { onSend(action.action) }) {
+        if (icon != null) {
+            Image(icon, action.label, Modifier.size(20.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
+        } else {
+            Text(action.label.take(1), color = tint, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Wavy seek line with the times under it; drag or tap to jump. */
+@Composable
+private fun WavySeek(
+    repo: DriftGlanceRepository,
+    media: com.android.systemui.axdynamicbar.model.IslandEvent.Media,
+    line: Color,
+    text: Color,
+    modifier: Modifier,
+) {
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(media.isPlaying) { while (media.isPlaying) { now = SystemClock.elapsedRealtime(); delay(250) } }
+    val pos = if (media.isPlaying && media.positionUpdateTime > 0L) {
+        media.position + ((now - media.positionUpdateTime) * media.playbackSpeed).toLong()
+    } else media.position
+    val live = if (media.duration > 0L) (pos.toFloat() / media.duration).coerceIn(0f, 1f) else media.progress.coerceIn(0f, 1f)
+    var dragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableFloatStateOf(1f) }
+    val shown by animateFloatAsState(if (dragging) dragValue else live, if (dragging) spring(stiffness = 2000f) else tween(250), label = "ws")
+    val tr = rememberInfiniteTransition(label = "wave2")
+    val phase by tr.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "ph2")
+    val amp by animateFloatAsState(if (media.isPlaying) 1f else 0f, tween(400), label = "amp2")
+    val canSeek = media.duration > 0L
+    Column(modifier) {
+        Canvas(
+            Modifier.fillMaxWidth().height(26.dp)
+                .pointerInput(canSeek) {
+                    if (!canSeek) return@pointerInput
+                    width = size.width.toFloat().coerceAtLeast(1f)
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> dragging = true; dragValue = (o.x / width).coerceIn(0f, 1f) },
+                        onDragEnd = { repo.seekTo((dragValue * media.duration).toLong()); dragging = false },
+                        onDragCancel = { dragging = false },
+                    ) { change, d ->
+                        change.consume()
+                        dragValue = (dragValue + d / width).coerceIn(0f, 1f)
+                    }
+                }
+                .pointerInput(canSeek) {
+                    if (!canSeek) return@pointerInput
+                    detectTapGestures { o -> repo.seekTo(((o.x / size.width).coerceIn(0f, 1f) * media.duration).toLong()) }
+                },
+        ) {
+            val mid = size.height / 2
+            val end = size.width * shown
+            val a = size.height * 0.16f * amp
+            val stroke = 4.dp.toPx()
+            val path = Path()
+            var x = 0f
+            path.moveTo(0f, mid)
+            while (x <= end) {
+                path.lineTo(x, mid + a * sin(x / (size.height * 0.5f) + phase))
+                x += 2f
+            }
+            drawPath(path, line, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (end < size.width - stroke * 2) {
+                drawLine(line.copy(alpha = 0.3f), Offset(end + stroke * 2, mid), Offset(size.width, mid), stroke, StrokeCap.Round)
+            }
+        }
+        if (canSeek) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(time((shown * media.duration).toLong()), color = text.copy(alpha = 0.75f), fontSize = 12.sp)
+                Text(time(media.duration), color = text.copy(alpha = 0.75f), fontSize = 12.sp)
+            }
+        }
+    }
+}
