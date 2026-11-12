@@ -147,14 +147,13 @@ private fun GlanceBarPill(
                 scaleX = bump.value * squish
                 scaleY = bump.value * (1f + (1f - squish) * 0.5f)
             }
+            // one shape for everything: the gradient is clipped to the pill and the outline is
+            // drawn on the same pill, so nothing can stick out past the line
             .clip(BarShape)
-            // the pill hugs its content and glides to a new width when the title changes
-            .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 420f))
-            // the outline belongs to the pill itself, so the gradient always ends exactly on it
             .border(1.dp, Color.White.copy(alpha = 0.18f), BarShape)
     ) {
         // matchParentSize: the gradient only covers the pill, never more
-        GlowBackground(Modifier.matchParentSize(), tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
+        GlowBackground(Modifier.matchParentSize().clip(BarShape), tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
         Row(
             Modifier
                 .pointerInput(Unit) {
