@@ -629,6 +629,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             @Nullable Expandable expandable, int displayId) {
         mKeyguardShowing = keyguardShowing;
         mDeviceProvisioned = isDeviceProvisioned;
+        // bitDroid: the Bloom power menu closes on a second press too
+        if (com.android.systemui.driftvane.BitPowerMenu.isShowing()) {
+            mWindowManagerFuncs.onGlobalActionsShown();
+            com.android.systemui.driftvane.BitPowerMenu.dismiss();
+            return;
+        }
         if (mDelegate != null && mDelegate.isShowing()) {
             // In order to force global actions to hide on the same affordance press, we must
             // register a call to onGlobalActionsShown() first to prevent the default actions
@@ -669,11 +675,32 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
      * Dismiss the global actions dialog, if it's currently shown
      */
     public void dismissDialog() {
+        com.android.systemui.driftvane.BitPowerMenu.dismiss();
         mHandler.removeMessages(MESSAGE_DISMISS);
         mHandler.sendEmptyMessage(MESSAGE_DISMISS);
     }
 
+    private final com.android.systemui.driftvane.BitPowerMenu.Callbacks mBitPowerCallbacks =
+            new com.android.systemui.driftvane.BitPowerMenu.Callbacks() {
+        @Override public void powerOff() { mWindowManagerFuncs.shutdown(); }
+        @Override public void restart() { mWindowManagerFuncs.reboot(false, null); }
+        @Override public void restartTo(String reason) { mWindowManagerFuncs.reboot(false, reason); }
+        @Override public void screenshot() {
+            mScreenshotHelper.takeScreenshot(TAKE_SCREENSHOT_FULLSCREEN, SCREENSHOT_GLOBAL_ACTIONS,
+                    mHandler, null);
+        }
+        @Override public void emergency() { new EmergencyDialerAction().onPress(); }
+        @Override public boolean hasEmergency() { return mTelecomManager != null; }
+        @Override public void onHidden() { mWindowManagerFuncs.onGlobalActionsHidden(); }
+    };
+
     private void handleShow(@Nullable Expandable expandable, int displayId) {
+        // bitDroid: Bloom power menu (big Material You tiles) instead of the stock dialog
+        if (mDeviceProvisioned && com.android.systemui.driftvane.BitPowerMenu.isEnabled(mContext)) {
+            com.android.systemui.driftvane.BitPowerMenu.show(mContext, mBitPowerCallbacks);
+            mWindowManagerFuncs.onGlobalActionsShown();
+            return;
+        }
         SystemUIDialog dialog = createDialog(displayId);
         prepareDialog();
 

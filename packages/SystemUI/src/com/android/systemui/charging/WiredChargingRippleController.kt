@@ -114,6 +114,7 @@ constructor(
                         return
                     }
 
+                    lastLevel = level
                     if (!pluggedIn && nowPluggedIn) {
                         startRippleWithDebounce()
                     }
@@ -164,7 +165,14 @@ constructor(
         lastTriggerTime = now
     }
 
+    // bitDroid: last battery level seen, for the charging wave
+    private var lastLevel: Int = -1
+
     fun startRipple() {
+        if (com.android.systemui.driftvane.BitChargeWave.isEnabled(context)) {
+            com.android.systemui.driftvane.BitChargeWave.show(context, lastLevel)
+            return
+        }
         if (rippleView.rippleInProgress() || rippleView.parent != null) {
             // Skip if ripple is still playing, or not playing but already added the parent
             // (which might happen just before the animation starts or right after
