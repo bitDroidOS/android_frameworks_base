@@ -27,7 +27,15 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -87,7 +95,10 @@ fun DriftGlanceBar(
     val media by repo.media.mediaEvent.collectAsStateWithLifecycle()
     val m = media
     val visible = on && !isOnKeyguard && m != null && m.track.isNotBlank()
-    LaunchedEffect(visible) { onShowingChanged(visible) }
+    LaunchedEffect(visible) {
+        onShowingChanged(visible)
+        if (!visible) DriftGlanceBarPanel.dismiss()
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -102,6 +113,7 @@ fun DriftGlanceBar(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun GlanceBarPill(
     repo: DriftGlanceRepository,
@@ -111,24 +123,36 @@ private fun GlanceBarPill(
     val art = rememberArt(media.albumArt)
     val tint = remember(art) { artTint(art, dark = false) }
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
+    var centerX by remember { mutableFloatStateOf(0f) }
     // little bump every time the track changes
     val bump = remember { Animatable(1f) }
     LaunchedEffect(media.track) {
         bump.snapTo(0.9f)
         bump.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 520f))
     }
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val squish by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.45f, stiffness = 650f), label = "sq")
 
     Box(
         Modifier
             .padding(end = 6.dp)
             .height(26.dp)
             .widthIn(max = maxWidth)
-            .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
+            .onGloballyPositioned { val b = it.boundsInWindow(); centerX = b.center.x }
+            .graphicsLayer {
+                scaleX = bump.value * squish
+                scaleY = bump.value * (1f + (1f - squish) * 0.5f)
+            }
             .clip(BarShape)
+            // the pill hugs its content and glides to a new width when the title changes
+            .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 420f))
     ) {
-        GlowBackground(tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
+        // matchParentSize: the gradient only covers the pill, never more
+        GlowBackground(Modifier.matchParentSize(), tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
         Row(
             Modifier
                 .border(1.dp, Color.White.copy(alpha = 0.18f), BarShape)
@@ -150,15 +174,23 @@ private fun GlanceBarPill(
                         scope.launch { dragX.snapTo((tx * 0.4f).coerceIn(-28f, 28f)) }
                     }
                 }
-                .clickable(remember { MutableInteractionSource() }, indication = null) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    repo.openMusic()
-                }
+                .combinedClickable(
+                    interactionSource = src,
+                    indication = null,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        DriftGlanceBarPanel.toggle(context, repo, centerX)
+                    },
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        repo.openMusic()
+                    },
+                )
                 .padding(start = 4.dp, end = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.graphicsLayer {
+                Modifier.weight(1f, fill = false).graphicsLayer {
                     translationX = dragX.value
                     alpha = 1f - abs(dragX.value) / 60f
                 },
@@ -173,6 +205,8 @@ private fun GlanceBarPill(
                             (fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it })
                     },
                     label = "barTrack",
+                    // takes what's left, so a long title shrinks instead of pushing the button out
+                    modifier = Modifier.weight(1f, fill = false),
                 ) { track ->
                     Text(
                         track,
@@ -180,7 +214,8 @@ private fun GlanceBarPill(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
                         modifier = Modifier.widthIn(max = 110.dp)
                             .then(if (media.isPlaying) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
                     )
