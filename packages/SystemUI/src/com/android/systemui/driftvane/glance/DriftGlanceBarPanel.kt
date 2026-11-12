@@ -150,6 +150,10 @@ object DriftGlanceBarPanel {
         ).apply {
             gravity = Gravity.TOP or Gravity.FILL_HORIZONTAL
             title = "bitDroidGlancePlayer"
+            // the window starts at the very top of the screen (not under the status bar),
+            // so the player sits right under the pill
+            fitInsetsTypes = 0
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
         try {
             wm.addView(v, lp)
@@ -219,7 +223,7 @@ object DriftGlanceBarPanel {
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(top = with(density) { statusBarTop.toDp() } + 6.dp, start = 10.dp, end = 10.dp, bottom = 12.dp),
+                .padding(top = with(density) { statusBarTop.toDp() } + 2.dp, start = 10.dp, end = 10.dp, bottom = 12.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(

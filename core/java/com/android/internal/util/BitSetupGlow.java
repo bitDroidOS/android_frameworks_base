@@ -13,6 +13,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
+import android.graphics.Color;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 
 import java.util.Set;
@@ -56,9 +59,56 @@ public final class BitSetupGlow {
             a.recycle();
             if (translucent) return;
             w.setBackgroundDrawable(glow(activity.getResources().getDisplayMetrics()));
+            clearBars(w);
+            // pages keep adding views (fragments, footers), so keep clearing black backgrounds
+            final View decor = w.getDecorView();
+            decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+                clearBars(w);
+                clearBlack(decor);
+            });
         } catch (Throwable t) {
             // never break an app over a background
         }
+    }
+
+    /** No black strips behind the status bar and the navigation bar. */
+    @SuppressWarnings("deprecation")
+    private static void clearBars(Window w) {
+        try {
+            if (w.getStatusBarColor() != 0) w.setStatusBarColor(0);
+            if (w.getNavigationBarColor() != 0) w.setNavigationBarColor(0);
+            w.setNavigationBarDividerColor(0);
+            w.setStatusBarContrastEnforced(false);
+            w.setNavigationBarContrastEnforced(false);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Any view painted solid black (or nearly) is a strip hiding the gradient: the status bar
+     * background, the footer bar, the page background. Make those see-through.
+     */
+    private static void clearBlack(View v) {
+        Drawable bg = v.getBackground();
+        if (bg instanceof ColorDrawable && isBlack(((ColorDrawable) bg).getColor())) {
+            v.setBackground(null);
+        }
+        // setupcompat draws the status bar strip itself instead of as a background
+        if (v.getClass().getName().endsWith("StatusBarBackgroundLayout")) {
+            try {
+                v.getClass().getMethod("setStatusBarBackground", Drawable.class).invoke(v, (Object) null);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) clearBlack(g.getChildAt(i));
+        }
+    }
+
+    private static boolean isBlack(int c) {
+        if (Color.alpha(c) < 0xF0) return false;
+        return Color.red(c) < 0x24 && Color.green(c) < 0x24 && Color.blue(c) < 0x24;
     }
 
     private static Drawable glow(DisplayMetrics dm) {
