@@ -401,8 +401,8 @@ private fun ExpandedSheet(
                 // consume taps on the sheet so they don't close it or reach the keyguard
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-          // opaque, always-moving Glow, pulled toward the album art's color
-          GlowBackground(tint = tint, energy = if (media?.isPlaying == true) 1f else 0.4f)
+          // bitDroid: solid Material You surface, like the Bloom home screen
+          Box(Modifier.fillMaxSize().background(tileTones().surface))
           Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // grabber / close
             Box(
@@ -422,7 +422,7 @@ private fun ExpandedSheet(
                     translationY = (1f - enter) * 40.dp.toPx()
                 },
             ) { page ->
-                if (page == 0) NowPlayingPage(repo, media, enter) else ChargingPage(battery)
+                if (page == 0) TilesPlayerPage(repo, media, enter) else ChargingPage(battery)
             }
             Row(
                 Modifier.padding(bottom = 10.dp),
@@ -433,7 +433,7 @@ private fun ExpandedSheet(
                     val w by animateDpAsState(if (sel) 22.dp else 7.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "dot")
                     Box(
                         Modifier.height(7.dp).width(w).clip(CircleShape)
-                            .background(if (sel) Glow.Lilac else Color.White.copy(alpha = 0.3f))
+                            .background(if (sel) tileTones().primary else Color.White.copy(alpha = 0.3f))
                     )
                 }
             }
