@@ -132,12 +132,14 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     val alpha by animateFloatAsState(if (show) 1f else 0f, label = "driftMiniAlpha")
     if (alpha <= 0f) return
 
-    // DriftVaneOS: show a charging pill in the docked spot for 2s when plugged in.
+    // bitDroid: show a charging pill in the docked spot when plugged in: 2s if music is
+    // playing (the player comes right back), 5s when there's nothing else to show.
     var justPlugged by remember { mutableStateOf(false) }
+    val hasMedia = media?.track?.isNotBlank() == true
     LaunchedEffect(battery.plugged) {
         if (battery.plugged) {
             justPlugged = true
-            delay(2000)
+            delay(if (hasMedia) 2000 else 5000)
             justPlugged = false
         } else {
             justPlugged = false
