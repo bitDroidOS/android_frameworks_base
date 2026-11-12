@@ -186,7 +186,7 @@ private fun GlanceBarPill(
                         repo.openMusic()
                     },
                 )
-                .padding(start = 4.dp, end = 3.dp),
+                .padding(start = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -220,15 +220,11 @@ private fun GlanceBarPill(
                             .then(if (media.isPlaying) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
                     )
                 }
-                Spacer(Modifier.width(7.dp))
-                EqBars(media.isPlaying, Modifier.height(10.dp))
             }
-            Spacer(Modifier.width(6.dp))
-            Box(
-                Modifier.size(20.dp).bouncyClick { repo.togglePlayPause() }
-                    .clip(CircleShape).background(Glow.Lilac),
-                contentAlignment = Alignment.Center,
-            ) { PlayPauseIcon(media.isPlaying, Glow.OnLilac, 13.dp) }
+            // the EQ bars sit at the end (play / pause lives in the mini player)
+            Spacer(Modifier.width(7.dp))
+            EqBars(media.isPlaying, Modifier.height(10.dp))
+            Spacer(Modifier.width(5.dp))
         }
     }
 }
