@@ -145,24 +145,39 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
             justPlugged = false
         }
     }
-    if (justPlugged) {
-        ChargingPill(battery, modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
-        return
+    // bitDroid: charging pill and player swap with a soft fade + scale instead of cutting
+    val slot = when {
+        justPlugged -> 1
+        media?.track?.isNotBlank() == true -> 2
+        else -> 0
     }
-
-    val m = media
-    if (m == null || m.track.isBlank()) return
-
-    MiniPlayer(
-        media = m,
-        enabled = show,
-        onOpen = { if (show) repo.openPlayer() },
-        onToggle = { repo.togglePlayPause() },
-        onNext = { repo.skipNext() },
-        onPrev = { repo.skipPrev() },
-        onLongPress = { repo.openMusic() },
+    AnimatedContent(
+        targetState = slot,
+        transitionSpec = {
+            (fadeIn(tween(320, delayMillis = 140)) +
+                scaleIn(spring(dampingRatio = 0.7f, stiffness = 380f), initialScale = 0.92f)) togetherWith
+                (fadeOut(tween(280)) + scaleOut(tween(300), targetScale = 0.9f))
+        },
+        contentAlignment = Alignment.Center,
         modifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
-    )
+        label = "glanceSlot",
+    ) { st ->
+        val m = media
+        when {
+            st == 1 -> ChargingPill(battery, Modifier.fillMaxSize())
+            st == 2 && m != null && m.track.isNotBlank() -> MiniPlayer(
+                media = m,
+                enabled = show,
+                onOpen = { if (show) repo.openPlayer() },
+                onToggle = { repo.togglePlayPause() },
+                onNext = { repo.skipNext() },
+                onPrev = { repo.skipPrev() },
+                onLongPress = { repo.openMusic() },
+                modifier = Modifier.fillMaxSize(),
+            )
+            else -> Box(Modifier.fillMaxSize())
+        }
+    }
 }
 
 // --------------------------------------------------------------------- mini player
