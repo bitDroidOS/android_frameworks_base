@@ -5,7 +5,17 @@
 
 package com.android.systemui.driftvane.glance
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -172,14 +182,30 @@ private fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val art = rememberArt(media.albumArt)
+    val tint = remember(art) { artTint(art, dark = false) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
-    Row(
+    // pops up into its spot when it first appears
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
+    Box(
         modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val e = enter.value
+                scaleX = 0.85f + 0.15f * e
+                scaleY = 0.85f + 0.15f * e
+                translationY = (1f - e) * 24.dp.toPx()
+                alpha = e.coerceIn(0f, 1f)
+            }
             .clip(MiniShape)
-            .background(Color(0xFF111114))
+    ) {
+    GlowBackground(tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
+    Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.16f), MiniShape))
+    Row(
+        Modifier
+            .fillMaxSize()
             .pointerInput(enabled) {
                 if (enabled) {
                     var tx = 0f
@@ -229,8 +255,12 @@ private fun MiniPlayer(
         ) {
             Vinyl(art, media.isPlaying, 36.dp)
             Spacer(Modifier.width(10.dp))
-            Crossfade(
+            AnimatedContent(
                 targetState = media.track to media.artist,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 400f)) { it / 2 }) togetherWith
+                        (fadeOut(tween(160)) + slideOutVertically(tween(180)) { -it / 2 })
+                },
                 label = "miniTrack",
                 modifier = Modifier.weight(1f),
             ) { (track, artist) ->
@@ -244,15 +274,44 @@ private fun MiniPlayer(
                 }
             }
         }
+        EqBars(media.isPlaying, Modifier.padding(end = 8.dp))
         Box(
-            Modifier.size(36.dp).clip(CircleShape)
-                .clickable(enabled = enabled, onClick = onToggle),
+            Modifier.size(38.dp).bouncyClick(enabled = enabled, onClick = onToggle)
+                .clip(CircleShape).background(Glow.Lilac),
             contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (media.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                null, tint = Color.White, modifier = Modifier.size(20.dp),
-            )
+        ) { PlayPauseIcon(media.isPlaying, Glow.OnLilac, 20.dp) }
+    }
+    }
+}
+
+/** Play / pause that spins and pops between the two icons. */
+@Composable
+private fun PlayPauseIcon(playing: Boolean, tint: Color, size: Dp) {
+    AnimatedContent(
+        targetState = playing,
+        transitionSpec = {
+            (scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.4f) + fadeIn() +
+                androidx.compose.animation.expandIn(expandFrom = Alignment.Center)) togetherWith
+                (scaleOut(tween(120), targetScale = 0.4f) + fadeOut(tween(120)))
+        },
+        label = "playPause",
+    ) { p ->
+        Icon(if (p) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = tint, modifier = Modifier.size(size))
+    }
+}
+
+/** Three little bars that bounce while music plays and settle when paused. */
+@Composable
+private fun EqBars(playing: Boolean, modifier: Modifier = Modifier) {
+    val tr = rememberInfiniteTransition("eq")
+    val h = listOf(520, 380, 650).mapIndexed { i, d ->
+        tr.animateFloat(0.25f, 1f, infiniteRepeatable(tween(d, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq$i")
+    }
+    val on by animateFloatAsState(if (playing) 1f else 0f, tween(400), label = "eqOn")
+    Row(modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.5.dp), verticalAlignment = Alignment.Bottom) {
+        h.forEach { v ->
+            val f = 0.2f + (v.value - 0.2f) * on
+            Box(Modifier.width(3.dp).fillMaxHeight(f).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.85f)))
         }
     }
 }
@@ -295,7 +354,7 @@ private fun ExpandedSheet(
             .background(Color.Black.copy(alpha = 0.38f * pc))
             .pointerInput(Unit) { detectTapGestures { close() } }
     ) {
-        Column(
+        Box(
             Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .fillMaxHeight(0.62f)
@@ -309,8 +368,6 @@ private fun ExpandedSheet(
                     alpha = (pc * 1.5f).coerceIn(0f, 1f)
                 }
                 .clip(SheetShape)
-                // opaque, tinted with the album art's color
-                .background(Brush.verticalGradient(listOf(tint, SheetBg)))
                 // drag the sheet down to close; it follows your finger and snaps back if you let go early
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
@@ -326,8 +383,10 @@ private fun ExpandedSheet(
                 }
                 // consume taps on the sheet so they don't close it or reach the keyguard
                 .pointerInput(Unit) { detectTapGestures { } },
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+          // opaque, always-moving Glow, pulled toward the album art's color
+          GlowBackground(tint = tint, energy = if (media?.isPlaying == true) 1f else 0.4f)
+          Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // grabber / close
             Box(
                 Modifier.padding(top = 8.dp).size(width = 48.dp, height = 24.dp)
@@ -354,24 +413,26 @@ private fun ExpandedSheet(
             ) {
                 repeat(2) { i ->
                     val sel = i == pager.currentPage
+                    val w by animateDpAsState(if (sel) 22.dp else 7.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "dot")
                     Box(
-                        Modifier.size(if (sel) 8.dp else 6.dp).clip(CircleShape)
-                            .background(if (sel) cs.primary else Color.White.copy(alpha = 0.3f))
+                        Modifier.height(7.dp).width(w).clip(CircleShape)
+                            .background(if (sel) Glow.Lilac else Color.White.copy(alpha = 0.3f))
                     )
                 }
             }
+          }
         }
     }
 }
 
 /** A dark, opaque tint taken from the album art (average color), so white text stays readable. */
-private fun artTint(art: ImageBitmap?): Color {
-    if (art == null) return SheetBg
+private fun artTint(art: ImageBitmap?, dark: Boolean = true): Color? {
+    if (art == null) return null
     return try {
         val one = android.graphics.Bitmap.createScaledBitmap(art.asAndroidBitmap(), 1, 1, true)
-        lerp(Color(one.getPixel(0, 0)), Color.Black, 0.55f).copy(alpha = 1f)
+        lerp(Color(one.getPixel(0, 0)), Color.Black, if (dark) 0.35f else 0.2f).copy(alpha = 1f)
     } catch (e: Throwable) {
-        SheetBg
+        null
     }
 }
 
@@ -427,23 +488,24 @@ private fun NowPlayingPage(
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CtlIcon(Icons.Filled.Shuffle, 22.dp, Color.White.copy(alpha = 0.7f)) {}
+            Spacer(Modifier.width(8.dp))
             CtlIcon(Icons.Filled.SkipPrevious, 32.dp, Color.White) { repo.skipPrev() }
+            // the play button breathes with the music
+            val beat by rememberInfiniteTransition("beat").animateFloat(
+                1f, 1.06f, infiniteRepeatable(tween(560, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat",
+            )
             Box(
-                Modifier.size(62.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
-                    .clickable { repo.togglePlayPause() },
+                Modifier.size(68.dp)
+                    .graphicsLayer { val k = if (media.isPlaying) beat else 1f; scaleX = k; scaleY = k }
+                    .bouncyClick { repo.togglePlayPause() }
+                    .clip(CircleShape).background(Glow.Lilac),
                 contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (media.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp),
-                )
-            }
+            ) { PlayPauseIcon(media.isPlaying, Glow.OnLilac, 32.dp) }
             CtlIcon(Icons.Filled.SkipNext, 32.dp, Color.White) { repo.skipNext() }
-            CtlIcon(Icons.Filled.Repeat, 22.dp, Color.White.copy(alpha = 0.7f)) {}
+            Spacer(Modifier.width(8.dp))
         }
     }
 }
@@ -465,6 +527,11 @@ private fun SeekBar(
                 dragging = false
             },
             valueRange = 0f..1f,
+            colors = SliderDefaults.colors(
+                thumbColor = Glow.Lilac,
+                activeTrackColor = Glow.Lilac,
+                inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+            ),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(fmt((value * media.duration).toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
@@ -530,17 +597,43 @@ private fun ChargingPill(b: DriftGlanceRepository.Battery, modifier: Modifier = 
         infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
         label = "cp",
     )
-    Row(
-        modifier.fillMaxSize().clip(MiniShape).background(Color(0xFF111114))
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+    val sweep by rememberInfiniteTransition("csweep").animateFloat(
+        -0.4f, 1.4f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "sw",
+    )
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f)) }
+    Box(
+        modifier.fillMaxSize()
+            .graphicsLayer { val k = 0.8f + 0.2f * pop.value; scaleX = k; scaleY = k; alpha = pop.value.coerceIn(0f, 1f) }
+            .clip(MiniShape)
     ) {
-        Icon(Icons.Filled.BatteryChargingFull, null, tint = Color.White.copy(alpha = pulse),
-            modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("${b.level}% · Charging", color = Color.White, fontSize = 13.sp,
-            fontWeight = FontWeight.Medium)
+        GlowBackground(energy = 1f)
+        // battery level fills the pill from the left, with a light sweeping across it
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth(b.level / 100f)
+                .background(Brush.horizontalGradient(listOf(Glow.Lilac.copy(alpha = 0.10f), Glow.Lilac.copy(alpha = 0.30f))))
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    (sweep - 0.2f).coerceIn(0f, 1f) to Color.Transparent,
+                    sweep.coerceIn(0f, 1f) to Color.White.copy(alpha = 0.22f),
+                    (sweep + 0.2f).coerceIn(0f, 1f) to Color.Transparent,
+                )
+            )
+        )
+        Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.18f), MiniShape))
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(Icons.Filled.BatteryChargingFull, null, tint = Glow.Lilac.copy(alpha = pulse),
+                modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("${b.level}% · Charging", color = Color.White, fontSize = 13.sp,
+                fontWeight = FontWeight.Medium)
+        }
     }
 }
 
@@ -548,7 +641,8 @@ private fun ChargingPill(b: DriftGlanceRepository.Battery, modifier: Modifier = 
 @Composable
 private fun CtlIcon(icon: ImageVector, size: Dp, tint: Color, onClick: () -> Unit) {
     Box(
-        Modifier.size(size + 14.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(size + 18.dp).bouncyClick(onClick = onClick).clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.10f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(size))
