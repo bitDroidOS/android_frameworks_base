@@ -309,8 +309,9 @@ object DeviceEntryIconViewBinder {
                         }
                     }
                     launch("$TAG#bgViewModel.color") {
-                        bgViewModel.color.collect { color ->
-                            bgView.imageTintList = ColorStateList.valueOf(color)
+                        bgViewModel.color.collect { _ ->
+                            // bitDroid: the fingerprint circle is liquid glass, not a flat color
+                            bgView.imageTintList = null
                         }
                     }
                 }

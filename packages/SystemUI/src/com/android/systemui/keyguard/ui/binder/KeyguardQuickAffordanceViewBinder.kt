@@ -316,6 +316,8 @@ constructor(
         view: View,
         isBlurSupported: Boolean,
     ): ColorStateList? {
+        // bitDroid: shortcuts that are off keep their liquid glass look (no flat tint)
+        if (!viewModel.isSelected && !viewModel.isActivated) return null
         return if (!viewModel.isSelected) {
             ColorStateList.valueOf(
                 view.context.getColor(
