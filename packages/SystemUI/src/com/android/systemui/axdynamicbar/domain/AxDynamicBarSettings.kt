@@ -117,7 +117,7 @@ class AxDynamicBarSettings @Inject constructor(
 
     private fun refresh() {
         _isEnabled.value =
-            secureSettings.getIntForUser(KEY_ENABLED, 1, UserHandle.USER_CURRENT) == 1 // DriftVaneOS: on by default
+            secureSettings.getIntForUser(KEY_ENABLED, 0, UserHandle.USER_CURRENT) == 1 // bitDroid: off by default (the glance bar replaces it)
         _isKeyguardEnabled.value =
             secureSettings.getIntForUser(KEY_KEYGUARD_ENABLED, 0, UserHandle.USER_CURRENT) == 1 // DriftVaneOS: off by default
         _keyguardBatteryChipMode.value =

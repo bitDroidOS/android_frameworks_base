@@ -286,7 +286,7 @@ private fun MiniPlayer(
 
 /** Play / pause that spins and pops between the two icons. */
 @Composable
-private fun PlayPauseIcon(playing: Boolean, tint: Color, size: Dp) {
+internal fun PlayPauseIcon(playing: Boolean, tint: Color, size: Dp) {
     AnimatedContent(
         targetState = playing,
         transitionSpec = {
@@ -302,7 +302,7 @@ private fun PlayPauseIcon(playing: Boolean, tint: Color, size: Dp) {
 
 /** Three little bars that bounce while music plays and settle when paused. */
 @Composable
-private fun EqBars(playing: Boolean, modifier: Modifier = Modifier) {
+internal fun EqBars(playing: Boolean, modifier: Modifier = Modifier) {
     val tr = rememberInfiniteTransition("eq")
     val h = listOf(520, 380, 650).mapIndexed { i, d ->
         tr.animateFloat(0.25f, 1f, infiniteRepeatable(tween(d, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq$i")
@@ -426,7 +426,7 @@ private fun ExpandedSheet(
 }
 
 /** A dark, opaque tint taken from the album art (average color), so white text stays readable. */
-private fun artTint(art: ImageBitmap?, dark: Boolean = true): Color? {
+internal fun artTint(art: ImageBitmap?, dark: Boolean = true): Color? {
     if (art == null) return null
     return try {
         val one = android.graphics.Bitmap.createScaledBitmap(art.asAndroidBitmap(), 1, 1, true)
@@ -686,7 +686,7 @@ private fun Vinyl(art: ImageBitmap?, playing: Boolean, size: Dp) {
 }
 
 @Composable
-private fun rememberArt(drawable: Drawable?): ImageBitmap? =
+internal fun rememberArt(drawable: Drawable?): ImageBitmap? =
     remember(drawable) {
         try {
             (drawable as? BitmapDrawable)?.bitmap?.asImageBitmap()

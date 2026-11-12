@@ -27,6 +27,8 @@ import com.android.systemui.settings.UserTracker
 import com.android.systemui.util.settings.SecureSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +59,14 @@ constructor(
         private const val TAG = "DriftGlance"
         /** Secure setting, 1 = show the glance stack on the lock screen (default). */
         const val KEY_ENABLED = "driftvane_lockscreen_glance"
+        /** Secure setting, 1 = show the glance bar (music pill) in the status bar (default). */
+        const val KEY_BAR = "bitdroid_glance_bar"
+
+        /** The live instance, for the status bar glance bar (StatusBarRoot isn't injected). */
+        @Volatile
+        @JvmStatic
+        var instance: DriftGlanceRepository? = null
+            private set
     }
 
     data class Battery(val level: Int, val plugged: Boolean, val full: Boolean)
@@ -71,6 +81,44 @@ constructor(
         } catch (e: Exception) {
             true
         }
+
+    // ------------------------------------------------------------------ status bar glance bar
+    private fun readBar(): Boolean =
+        try {
+            secureSettings.getIntForUser(KEY_BAR, 1, UserHandle.USER_CURRENT) == 1
+        } catch (e: Exception) {
+            true
+        }
+
+    private val _barEnabled = MutableStateFlow(readBar())
+    val barEnabled: StateFlow<Boolean> = _barEnabled.asStateFlow()
+
+    init {
+        instance = this
+        try {
+            secureSettings.registerContentObserverForUserSync(
+                KEY_BAR,
+                false,
+                object : ContentObserver(mainHandler) {
+                    override fun onChange(selfChange: Boolean) {
+                        _barEnabled.value = readBar()
+                    }
+                },
+                UserHandle.USER_ALL,
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "couldn't watch $KEY_BAR", e)
+        }
+        // bitDroid: the dynamic bar is off by default, but the glance stack and glance bar
+        // still need music. Keep the media listener running whatever the dynamic bar does
+        // (turning the dynamic bar off stops it, so start it again right after).
+        scope.launch {
+            dynamicBar.settings.isEnabled.collect {
+                delay(400)
+                mainHandler.post { media.startListening() }
+            }
+        }
+    }
 
     init {
         try {

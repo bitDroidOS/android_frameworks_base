@@ -525,6 +525,22 @@ private fun addStartSideComposable(
                     )
                 }
                 val chipsVisibilityModel = statusBarViewModel.ongoingActivityChips
+                // bitDroid: the glance bar (the lock screen glance stack's music pill, in the
+                // status bar) sits in a row with the ongoing activity chips so they never overlap.
+                val sbOnKeyguard by axDynamicBarChipViewModel.isOnKeyguard.collectAsState()
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                com.android.systemui.driftvane.glance.DriftGlanceBar(
+                    isOnKeyguard = sbOnKeyguard,
+                    maxWidth = chipsMaxWidth,
+                    // the notification icons share this spot, so fade them out under the pill
+                    onShowingChanged = { showing ->
+                        phoneStatusBarView
+                            .findViewById<android.view.View>(R.id.notification_icon_area)
+                            ?.animate()?.alpha(if (showing) 0f else 1f)?.setDuration(200)?.start()
+                    },
+                )
                 if (chipsVisibilityModel.areChipsAllowed) {
                     OngoingActivityChips(
                         chips = chipsVisibilityModel.chips,
@@ -535,6 +551,7 @@ private fun addStartSideComposable(
                         //  animations for free.
                         modifier = Modifier.sysUiResTagContainer().widthIn(max = chipsMaxWidth),
                     )
+                }
                 }
             }
         }
