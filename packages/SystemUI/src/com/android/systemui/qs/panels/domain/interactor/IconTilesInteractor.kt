@@ -64,9 +64,15 @@ constructor(
         combine(
                 savedLargeTilesSpecs,
                 driftQsStyle.classic,
+                driftQsStyle.hub,
                 currentTilesInteractor.currentTiles,
-            ) { saved, classic, current ->
-                if (classic) current.map { it.spec }.toSet() else saved
+            ) { saved, classic, hub, current ->
+                when {
+                    // bitDroid Hub: the first four tiles are big pills, the rest small circles
+                    hub -> current.take(4).map { it.spec }.toSet()
+                    classic -> current.map { it.spec }.toSet()
+                    else -> saved
+                }
             }
             .stateIn(scope, SharingStarted.Eagerly, repo.defaultLargeTiles)
 

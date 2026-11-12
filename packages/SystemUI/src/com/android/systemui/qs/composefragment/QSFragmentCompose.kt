@@ -186,6 +186,8 @@ constructor(
     private val dumpManager: DumpManager,
     @Background private val backgroundDispatcher: CoroutineDispatcher,
     @ShadeDisplayAware private val configurationController: ConfigurationController,
+    // bitDroid Hub: the media card reads the same media as the lock screen glance stack
+    private val driftGlance: com.android.systemui.driftvane.glance.DriftGlanceRepository,
 ) : LifecycleFragment(), QS, Dumpable {
 
     private val scrollListener = MutableStateFlow<QS.ScrollListener?>(null)
@@ -901,16 +903,30 @@ constructor(
                                         end = qsHorizontalMargin(),
                                     )
                         ) {
+                            // bitDroid Hub: tiles, then the media card with tall brightness and
+                            // volume sliders (replaces the stock slider and media player)
+                            val hub = com.android.systemui.driftvane.qs.DriftQsStyle.hub
                             QuickSettingsLayout(
                                 brightness =
-                                    if (viewModel.isBrightnessSliderVisible) {
+                                    if (viewModel.isBrightnessSliderVisible && !hub) {
                                         BrightnessSlider
                                     } else {
                                         {}
                                     },
                                 tiles = TileGrid,
-                                media = Media,
-                                mediaInRow = viewModel.qsMediaInRow,
+                                media =
+                                    if (hub) {
+                                        {
+                                            com.android.systemui.driftvane.qs.DriftQsHubRow(
+                                                glance = driftGlance,
+                                                brightness =
+                                                    containerViewModel.brightnessSliderViewModel,
+                                            )
+                                        }
+                                    } else {
+                                        Media
+                                    },
+                                mediaInRow = viewModel.qsMediaInRow && !hub,
                             )
                         }
                     }

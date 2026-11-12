@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -228,6 +230,14 @@ fun ContentScope.Tile(
                 modifier =
                     modifier
                         .then(surfaceRevealModifier)
+                        // bitDroid Hub: white outline on tiles that are off
+                        .then(
+                            if (DriftQsStyle.hub && uiState.visualState != STATE_ACTIVE) {
+                                Modifier.border(1.4.dp, Color.White.copy(alpha = 0.32f), tileShape)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
                             tileShape.topEnd,
@@ -523,6 +533,10 @@ object TileMotionTestKeys {
     val Squishness = MotionTestValueKey<Float>("tile_squishiness")
 }
 
+/** bitDroid Hub tile colors. */
+private val HubOn = Color(0xFFEADDFF)
+private val HubOnContent = Color(0xFF21005D)
+
 private object TileDefaults {
     /** An active tile uses the active color as background */
     @Composable
@@ -587,6 +601,35 @@ private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun getColorForState(uiState: TileUiState, iconOnly: Boolean): TileColors {
+        // bitDroid Hub: lilac when on, see-through with a white outline when off
+        if (DriftQsStyle.hub) {
+            return when (uiState.visualState) {
+                STATE_ACTIVE ->
+                    TileColors(
+                        background = HubOn,
+                        iconBackground = HubOn,
+                        label = HubOnContent,
+                        secondaryLabel = HubOnContent.copy(alpha = 0.75f),
+                        icon = HubOnContent,
+                    )
+                STATE_INACTIVE ->
+                    TileColors(
+                        background = Color.White.copy(alpha = 0.07f),
+                        iconBackground = Color.Transparent,
+                        label = Color.White,
+                        secondaryLabel = Color.White.copy(alpha = 0.7f),
+                        icon = Color.White,
+                    )
+                else ->
+                    TileColors(
+                        background = Color.White.copy(alpha = 0.03f),
+                        iconBackground = Color.Transparent,
+                        label = Color.White.copy(alpha = 0.38f),
+                        secondaryLabel = Color.White.copy(alpha = 0.38f),
+                        icon = Color.White.copy(alpha = 0.38f),
+                    )
+            }
+        }
         // DriftVaneOS: Classic Quick Settings fills the whole tile with the accent color when
         // it's on (no separate icon circle), like Android 13.
         if (DriftQsStyle.classic) {
@@ -628,6 +671,8 @@ private object TileDefaults {
 
     @Composable
     fun tileRadius(uiState: TileUiState): Dp {
+        // bitDroid Hub: pills for big tiles, circles for small ones (the corner clamps to half)
+        if (DriftQsStyle.hub) return 100.dp
         // DriftVaneOS: Classic Quick Settings uses one rounded-rectangle shape for every state.
         if (DriftQsStyle.classic) return ActiveTileCornerRadius
         return when (uiState.visualState) {
