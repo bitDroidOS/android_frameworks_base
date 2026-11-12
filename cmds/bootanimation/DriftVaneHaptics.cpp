@@ -30,8 +30,8 @@ using aidl::android::hardware::vibrator::IVibrator;
 
 namespace {
 
-constexpr size_t kDriftFrame = 126; // bitDroid: the bit drops in
-constexpr size_t kVaneFrame = 167;  // bitDroid: the bit flips to 1
+constexpr size_t kDriftFrame = 123; // bitDroid: the bit ignites
+constexpr size_t kVaneFrame = 168;  // bitDroid: the bit flips to 1
 
 std::shared_ptr<IVibrator> vibrator() {
     // Keep looking until the vibrator HAL is up (it may start after the boot animation does).
