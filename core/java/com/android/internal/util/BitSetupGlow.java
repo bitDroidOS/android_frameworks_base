@@ -1,0 +1,83 @@
+/*
+ * Copyright (C) 2026 bitDroid
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.android.internal.util;
+
+import android.app.Activity;
+import android.content.res.TypedArray;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.provider.Settings;
+import android.util.DisplayMetrics;
+import android.view.Window;
+
+import java.util.Set;
+
+/**
+ * bitDroid: during first-time setup, every page of the setup flow (Google setup, Wi-Fi,
+ * accounts, Gemini, fingerprint...) gets the Glow gradient as its window background. The
+ * setup wizard's partner config makes the page layouts transparent, so the gradient shows
+ * through. Once setup is done this does nothing.
+ */
+public final class BitSetupGlow {
+    private static final Set<String> PACKAGES = Set.of(
+            "com.google.android.setupwizard",
+            "org.lineageos.setupwizard",
+            "com.android.settings",
+            "com.google.android.gms",
+            "com.google.android.apps.restore",
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.apps.bard",
+            "com.android.managedprovisioning");
+
+    private static volatile boolean sSetupDone;
+
+    private BitSetupGlow() {}
+
+    public static void maybeApply(Activity activity) {
+        try {
+            if (sSetupDone) return;
+            if (!PACKAGES.contains(activity.getPackageName())) return;
+            boolean done = Settings.Secure.getInt(activity.getContentResolver(),
+                    Settings.Secure.USER_SETUP_COMPLETE, 0) != 0;
+            if (done) {
+                sSetupDone = true;
+                return;
+            }
+            Window w = activity.getWindow();
+            if (w == null || w.isFloating()) return;
+            TypedArray a = activity.obtainStyledAttributes(
+                    new int[] { android.R.attr.windowIsTranslucent });
+            boolean translucent = a.getBoolean(0, false);
+            a.recycle();
+            if (translucent) return;
+            w.setBackgroundDrawable(glow(activity.getResources().getDisplayMetrics()));
+        } catch (Throwable t) {
+            // never break an app over a background
+        }
+    }
+
+    private static Drawable glow(DisplayMetrics dm) {
+        float r = Math.max(dm.widthPixels, dm.heightPixels);
+        Drawable[] layers = {
+            new ColorDrawable(0xFF0B0A10),
+            blob(0xD95B3FC8, 0.18f, 0.12f, r * 0.62f),
+            blob(0xE60F5C63, 0.88f, 0.78f, r * 0.58f),
+            blob(0xB35A2346, 0.62f, 0.45f, r * 0.42f),
+        };
+        return new LayerDrawable(layers);
+    }
+
+    private static Drawable blob(int color, float cx, float cy, float radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setColors(new int[] { color, color & 0x00FFFFFF });
+        g.setGradientCenter(cx, cy);
+        g.setGradientRadius(radius);
+        return g;
+    }
+}

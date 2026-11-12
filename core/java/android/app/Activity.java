@@ -9343,6 +9343,8 @@ public class Activity extends ContextThemeWrapper
         EventLogTags.writeWmOnCreateCalled(mIdent, getComponentName().getClassName(),
                 "performCreate", duration);
         mActivityTransitionState.readState(icicle);
+        // bitDroid: paint the Glow gradient behind setup wizard pages (Google setup, Wi-Fi, etc.)
+        com.android.internal.util.BitSetupGlow.maybeApply(this);
 
         mVisibleFromClient = !mWindow.getWindowStyle().getBoolean(
                 com.android.internal.R.styleable.Window_windowNoDisplay, false);
