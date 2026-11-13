@@ -414,11 +414,11 @@ object DriftGlanceBarPanel {
                 onTonal = g(android.R.color.system_accent1_100, 0xFFEADDFF),
             )
             PanelTones(
-                container = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+                container = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
                 onContainer = g(android.R.color.system_accent1_900, 0xFF21005D),
-                primary = g(android.R.color.system_accent1_800, 0xFF381E72),
-                onPrimary = g(android.R.color.system_accent1_100, 0xFFEADDFF),
-                tonal = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
+                primary = g(android.R.color.system_accent1_700, 0xFF4F378B),
+                onPrimary = g(android.R.color.system_accent1_50, 0xFFF6EDFF),
+                tonal = g(android.R.color.system_accent1_300, 0xFFB69DF8),
                 onTonal = g(android.R.color.system_accent1_900, 0xFF21005D),
             )
         }
