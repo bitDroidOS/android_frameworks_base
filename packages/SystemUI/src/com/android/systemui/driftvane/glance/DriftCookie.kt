@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -263,3 +264,29 @@ private fun GroupButton(
         contentAlignment = Alignment.Center,
     ) { content() }
 }
+
+/**
+ * True when an app's icon is a one-color logo on a see-through background (what music apps give
+ * the media controls). Those get drawn in a dark tone so they show up on the light pill; full
+ * color icons are left as they are.
+ */
+internal fun isLogoGlyph(img: ImageBitmap): Boolean = runCatching {
+    val bmp = img.asAndroidBitmap()
+    val w = bmp.width
+    val h = bmp.height
+    if (w <= 0 || h <= 0) return@runCatching false
+    var clear = 0
+    var total = 0
+    val step = maxOf(1, minOf(w, h) / 24)
+    var y = 0
+    while (y < h) {
+        var x = 0
+        while (x < w) {
+            if ((bmp.getPixel(x, y) ushr 24) < 40) clear++
+            total++
+            x += step
+        }
+        y += step
+    }
+    total > 0 && clear.toFloat() / total > 0.4f
+}.getOrDefault(false)

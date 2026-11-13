@@ -137,20 +137,29 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     // bitDroid: when plugged in, the charging pill shows in the docked spot. With music it shows
     // for 1 second and then the player comes back; with no music it stays as long as you're
     // plugged in, until music starts.
+    // Only a real plug-in that lasts counts: the charger has to stay charging for a moment
+    // before the pill shows, so a blip never flashes it. Turning the screen on while already
+    // charging doesn't count as plugging in.
+    var charging by remember { mutableStateOf(battery.plugged) }
     var justPlugged by remember { mutableStateOf(false) }
     val hasMedia = media?.track?.isNotBlank() == true
     LaunchedEffect(battery.plugged) {
         if (battery.plugged) {
-            justPlugged = true
-            delay(1000)
-            justPlugged = false
+            if (!charging) {
+                delay(700)
+                charging = true
+                justPlugged = true
+                delay(1000)
+                justPlugged = false
+            }
         } else {
+            charging = false
             justPlugged = false
         }
     }
     // bitDroid: charging pill and player swap with a soft fade + scale instead of cutting
     val slot = when {
-        battery.plugged && (justPlugged || !hasMedia) -> 1
+        charging && (justPlugged || !hasMedia) -> 1
         hasMedia -> 2
         else -> 0
     }

@@ -141,21 +141,34 @@ constructor(
     private val batteryManager: BatteryManager? = context.getSystemService(BatteryManager::class.java)
 
     private fun readBattery(): Battery {
+        // bitDroid: read the real plug state from the last battery broadcast, not a guess
+        val sticky = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
+        if (sticky != null) return batteryFrom(sticky)
         val level = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0
-        val charging = batteryManager?.isCharging ?: false
-        return Battery(level.coerceIn(0, 100), charging, level >= 100 && charging)
+        return Battery(level.coerceIn(0, 100), false, false)
+    }
+
+    /**
+     * Charging means a charger is plugged in AND the battery says it's charging (or full).
+     * A cable that isn't charging the phone doesn't count.
+     */
+    private fun batteryFrom(intent: Intent): Battery {
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val pluggedIn = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val full = status == BatteryManager.BATTERY_STATUS_FULL
+        val charging = pluggedIn && (status == BatteryManager.BATTERY_STATUS_CHARGING || full)
+        val pct = if (level >= 0 && scale > 0) level * 100 / scale
+            else batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0
+        return Battery(pct.coerceIn(0, 100), charging, charging && full)
     }
 
     val battery: StateFlow<Battery> =
         broadcastDispatcher
-            .broadcastFlow(IntentFilter(Intent.ACTION_BATTERY_CHANGED)) { intent, _ ->
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-                val pct = if (level >= 0 && scale > 0) level * 100 / scale else readBattery().level
-                Battery(pct.coerceIn(0, 100), plugged, plugged && status == BatteryManager.BATTERY_STATUS_FULL)
-            }
+            .broadcastFlow(IntentFilter(Intent.ACTION_BATTERY_CHANGED)) { intent, _ -> batteryFrom(intent) }
             .distinctUntilChanged()
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000L), readBattery())
 

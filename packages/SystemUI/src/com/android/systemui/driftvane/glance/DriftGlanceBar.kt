@@ -193,7 +193,14 @@ private fun GlanceBarPill(
             contentAlignment = Alignment.Center,
         ) {
             if (appIcon != null) {
-                Image(appIcon, null, Modifier.size(20.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Crop)
+                // one-color logos (most music apps) are drawn dark so you can actually see them
+                val glyph = remember(appIcon) { isLogoGlyph(appIcon) }
+                Image(
+                    appIcon, null,
+                    Modifier.size(if (glyph) 17.dp else 20.dp).clip(RoundedCornerShape(7.dp)),
+                    contentScale = if (glyph) ContentScale.Fit else ContentScale.Crop,
+                    colorFilter = if (glyph) androidx.compose.ui.graphics.ColorFilter.tint(tones.onContainer) else null,
+                )
             } else {
                 Icon(Icons.Filled.MusicNote, null, tint = tones.onPrimary, modifier = Modifier.size(12.dp))
             }
