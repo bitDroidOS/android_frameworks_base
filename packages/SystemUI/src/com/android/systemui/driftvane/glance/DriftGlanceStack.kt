@@ -386,13 +386,46 @@ private fun ExpandedSheet(
     val tint = remember(art) { artTint(art) }
     val p = prog.value
     val pc = p.coerceIn(0f, 1f)
-    // Fills the screen so no touch leaks to the keyguard (no PIN). The top dims a little
-    // and closes the player when tapped.
+    // Fills the screen so no touch leaks to the keyguard (no PIN); tapping outside closes it.
+    // bitDroid: a light Material You wash instead of a black dim, deeper toward the bottom.
+    val ct = cookieTones()
+    val wash = ct.primary
+    // the bloom behind the card breathes while music plays
+    val breath by rememberInfiniteTransition("bloom").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), label = "breath")
+    val spin by rememberInfiniteTransition("halo").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(30000, easing = LinearEasing)), label = "spin")
+    val playing = media?.isPlaying == true
+    val glow = tint ?: ct.tonal
     Box(
         modifier.fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.38f * pc))
+            .background(Brush.verticalGradient(listOf(
+                wash.copy(alpha = 0.05f * pc), wash.copy(alpha = 0.10f * pc), wash.copy(alpha = 0.26f * pc))))
             .pointerInput(Unit) { detectTapGestures { close() } }
     ) {
+        // the bloom: a soft colored light from the album art plus a slowly turning cookie halo
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.75f)
+                .graphicsLayer {
+                    val b = if (playing) breath else 0.5f
+                    alpha = pc * (0.75f + 0.25f * b)
+                    scaleX = 0.85f + 0.15f * pc + 0.04f * b
+                    scaleY = scaleX
+                }
+                .background(Brush.radialGradient(listOf(glow.copy(alpha = 0.55f), ct.container.copy(alpha = 0.18f), Color.Transparent)))
+        )
+        Box(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp).size(360.dp)
+                .graphicsLayer {
+                    rotationZ = spin
+                    alpha = 0.22f * pc
+                    val sc = 0.7f + 0.3f * pc
+                    scaleX = sc
+                    scaleY = sc
+                }
+                .clip(CookieShape)
+                .background(Brush.linearGradient(listOf(ct.container, glow)))
+        )
         Box(
             Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -406,7 +439,6 @@ private fun ExpandedSheet(
                     transformOrigin = TransformOrigin(0.5f, 1f)
                     alpha = (pc * 1.5f).coerceIn(0f, 1f)
                 }
-                .clip(SheetShape)
                 // drag the sheet down to close; it follows your finger and snaps back if you let go early
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
@@ -423,8 +455,7 @@ private fun ExpandedSheet(
                 // consume taps on the sheet so they don't close it or reach the keyguard
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-          // bitDroid: solid Material You surface, like the Bloom home screen
-          Box(Modifier.fillMaxSize().background(tileTones().surface))
+          // bitDroid: no sheet behind it, just the Bloom card floating on the bloom
           Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // grabber / close
             Box(
@@ -432,8 +463,8 @@ private fun ExpandedSheet(
                     .pointerInput(Unit) { detectTapGestures { close() } },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(width = 36.dp, height = 4.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.45f)))
+                Box(Modifier.size(width = 40.dp, height = 5.dp).clip(CircleShape)
+                    .background(ct.container.copy(alpha = 0.9f)))
             }
             // content arrives a beat after the sheet
             val enter = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f)
@@ -455,7 +486,7 @@ private fun ExpandedSheet(
                     val w by animateDpAsState(if (sel) 22.dp else 7.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "dot")
                     Box(
                         Modifier.height(7.dp).width(w).clip(CircleShape)
-                            .background(if (sel) tileTones().primary else Color.White.copy(alpha = 0.3f))
+                            .background(if (sel) ct.container else ct.container.copy(alpha = 0.35f))
                     )
                 }
             }

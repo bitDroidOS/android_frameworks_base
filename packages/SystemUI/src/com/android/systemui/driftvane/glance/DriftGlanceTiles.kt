@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -366,7 +367,10 @@ internal fun BloomCardPlayerPage(
     fun stagger(i: Int) = ((enter - i * 0.08f) / 0.7f).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().pop(stagger(0)).clip(RoundedCornerShape(32.dp)).background(card).padding(16.dp),
+            Modifier.fillMaxWidth().pop(stagger(0))
+                // bitDroid: a soft colored glow under the card instead of a black frame
+                .shadow(28.dp, RoundedCornerShape(32.dp), ambientColor = ct.primary, spotColor = ct.primary)
+                .clip(RoundedCornerShape(32.dp)).background(card).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // album art: square, as big as the card allows
