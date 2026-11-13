@@ -66,6 +66,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -132,14 +134,15 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     val alpha by animateFloatAsState(if (show) 1f else 0f, label = "driftMiniAlpha")
     if (alpha <= 0f) return
 
-    // bitDroid: show a charging pill in the docked spot when plugged in: 2s if music is
-    // playing (the player comes right back), 5s when there's nothing else to show.
+    // bitDroid: when plugged in, the charging pill shows in the docked spot. With music it shows
+    // for 1 second and then the player comes back; with no music it stays as long as you're
+    // plugged in, until music starts.
     var justPlugged by remember { mutableStateOf(false) }
     val hasMedia = media?.track?.isNotBlank() == true
     LaunchedEffect(battery.plugged) {
         if (battery.plugged) {
             justPlugged = true
-            delay(if (hasMedia) 2000 else 5000)
+            delay(1000)
             justPlugged = false
         } else {
             justPlugged = false
@@ -147,8 +150,8 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     }
     // bitDroid: charging pill and player swap with a soft fade + scale instead of cutting
     val slot = when {
-        justPlugged -> 1
-        media?.track?.isNotBlank() == true -> 2
+        battery.plugged && (justPlugged || !hasMedia) -> 1
+        hasMedia -> 2
         else -> 0
     }
     AnimatedContent(
@@ -611,48 +614,74 @@ private fun ChargingPage(b: DriftGlanceRepository.Battery) {
 
 @Composable
 private fun ChargingPill(b: DriftGlanceRepository.Battery, modifier: Modifier = Modifier) {
-    val pulse by rememberInfiniteTransition("cpill").animateFloat(
-        0.4f, 1f,
-        infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-        label = "cp",
-    )
-    val sweep by rememberInfiniteTransition("csweep").animateFloat(
-        -0.4f, 1.4f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "sw",
-    )
+    // bitDroid: the charging cookie pill. The cookie fills with a wavy liquid up to the battery
+    // level with a bolt on top, then the state, time to full, a wavy line and the percentage.
+    val ct = cookieTones()
+    val context = LocalContext.current
     val pop = remember { Animatable(0f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f)) }
-    Box(
+    // time to full and charging speed, checked now and then while it's showing
+    var minutesLeft by remember { mutableStateOf(-1L) }
+    var fast by remember { mutableStateOf(false) }
+    LaunchedEffect(b.plugged, b.full) {
+        val bm = context.getSystemService(android.os.BatteryManager::class.java)
+        while (b.plugged && !b.full) {
+            val ms = runCatching { bm?.computeChargeTimeRemaining() ?: -1L }.getOrDefault(-1L)
+            minutesLeft = if (ms > 0L) (ms + 59_999L) / 60_000L else -1L
+            val ua = runCatching {
+                bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+            }.getOrDefault(0)
+            fast = kotlin.math.abs(ua) >= 1_800_000
+            delay(30_000)
+        }
+    }
+    val full = b.full || b.level >= 100
+    val title = when {
+        full -> "Fully charged"
+        fast -> "Fast charging"
+        else -> "Charging"
+    }
+    val sub = when {
+        full -> "Unplug any time"
+        minutesLeft > 0L -> "Full in " + (if (minutesLeft >= 60) "${minutesLeft / 60} h ${minutesLeft % 60} min" else "$minutesLeft min")
+        else -> "Plugged in"
+    }
+    val tr = rememberInfiniteTransition("cookieCharge")
+    val phase by tr.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "ccp")
+    val level by animateFloatAsState(b.level / 100f, tween(700), label = "ccl")
+    Row(
         modifier.fillMaxSize()
             .graphicsLayer { val k = 0.8f + 0.2f * pop.value; scaleX = k; scaleY = k; alpha = pop.value.coerceIn(0f, 1f) }
-            .clip(MiniShape)
+            .clip(RoundedCornerShape(50))
+            .background(ct.container)
+            .padding(start = 6.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlowBackground(energy = 1f)
-        // battery level fills the pill from the left, with a light sweeping across it
-        Box(
-            Modifier.fillMaxHeight().fillMaxWidth(b.level / 100f)
-                .background(Brush.horizontalGradient(listOf(Glow.Lilac.copy(alpha = 0.10f), Glow.Lilac.copy(alpha = 0.30f))))
-        )
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    (sweep - 0.2f).coerceIn(0f, 1f) to Color.Transparent,
-                    sweep.coerceIn(0f, 1f) to Color.White.copy(alpha = 0.22f),
-                    (sweep + 0.2f).coerceIn(0f, 1f) to Color.Transparent,
-                )
-            )
-        )
-        Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.18f), MiniShape))
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(Icons.Filled.BatteryChargingFull, null, tint = Glow.Lilac.copy(alpha = pulse),
-                modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("${b.level}% · Charging", color = Color.White, fontSize = 13.sp,
-                fontWeight = FontWeight.Medium)
+        Box(Modifier.size(42.dp).clip(CookieShape).background(ct.tonal), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val top = size.height * (1f - level)
+                val amp = size.height * 0.05f
+                val p = androidx.compose.ui.graphics.Path()
+                p.moveTo(0f, size.height)
+                var x = 0f
+                while (x <= size.width) {
+                    p.lineTo(x, top + amp * kotlin.math.sin(x / size.width * 4f * Math.PI.toFloat() + phase))
+                    x += 2f
+                }
+                p.lineTo(size.width, size.height)
+                p.close()
+                drawPath(p, ct.primary)
+            }
+            Icon(Icons.Filled.Bolt, null, tint = ct.onPrimary, modifier = Modifier.size(22.dp))
         }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = ct.onContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(sub, color = ct.onContainer.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            CookieWave(level, !full, ct.onContainer, Modifier.width(110.dp).height(6.dp))
+        }
+        Text("${b.level}%", color = ct.onContainer, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
