@@ -98,7 +98,8 @@ import kotlin.math.abs
 /**
  * bitDroid: the mini player that drops out of the status bar glance bar when you tap it.
  * Material You colors from the wallpaper, a seek slider, play / pause and skip. It springs out
- * of the pill with a squish, and goes away when you tap outside, swipe it up, or leave it be.
+ * of the pill with a squish, and goes away when you tap the pill again, tap outside, swipe it
+ * up, or leave it be.
  */
 object DriftGlanceBarPanel {
     private val main = Handler(Looper.getMainLooper())
@@ -131,8 +132,25 @@ object DriftGlanceBarPanel {
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
             setViewTreeOnBackPressedDispatcherOwner(o)
+            // The player's window starts at the top of the screen, so it sits over the status bar
+            // and the glance pill. A tap on that strip (the pill included) closes the player, the
+            // same as tapping the pill again.
+            var stripTap = false
             setOnTouchListener { _, e ->
-                if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { dismiss(); true } else false
+                when {
+                    e.actionMasked == MotionEvent.ACTION_OUTSIDE -> { dismiss(); true }
+                    e.actionMasked == MotionEvent.ACTION_DOWN && e.y < top -> {
+                        stripTap = true
+                        true
+                    }
+                    stripTap -> {
+                        if (e.actionMasked == MotionEvent.ACTION_UP) dismiss()
+                        if (e.actionMasked == MotionEvent.ACTION_UP ||
+                            e.actionMasked == MotionEvent.ACTION_CANCEL) stripTap = false
+                        true
+                    }
+                    else -> false
+                }
             }
             setContent {
                 Panel(repo, top, (originX / screenW.coerceAtLeast(1f)).coerceIn(0f, 1f))
