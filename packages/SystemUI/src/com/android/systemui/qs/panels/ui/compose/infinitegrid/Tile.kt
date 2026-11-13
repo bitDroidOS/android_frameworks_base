@@ -230,14 +230,6 @@ fun ContentScope.Tile(
                 modifier =
                     modifier
                         .then(surfaceRevealModifier)
-                        // bitDroid Hub: white outline on tiles that are off
-                        .then(
-                            if (DriftQsStyle.hub && uiState.visualState != STATE_ACTIVE) {
-                                Modifier.border(1.4.dp, Color.White.copy(alpha = 0.32f), tileShape)
-                            } else {
-                                Modifier
-                            }
-                        )
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
                             tileShape.topEnd,
@@ -533,9 +525,11 @@ object TileMotionTestKeys {
     val Squishness = MotionTestValueKey<Float>("tile_squishiness")
 }
 
-/** bitDroid Hub tile colors. */
-private val HubOn = Color(0xFFEADDFF)
-private val HubOnContent = Color(0xFF21005D)
+/** bitDroid Bloom: a Material You tone from the wallpaper. */
+@Composable
+@ReadOnlyComposable
+private fun bloomTone(id: Int): Color =
+    Color(androidx.compose.ui.platform.LocalContext.current.getColor(id))
 
 private object TileDefaults {
     /** An active tile uses the active color as background */
@@ -601,33 +595,43 @@ private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun getColorForState(uiState: TileUiState, iconOnly: Boolean): TileColors {
-        // bitDroid Hub: lilac when on, see-through with a white outline when off
+        // bitDroid Bloom: light Material You tone when on, a deep tonal fill when off, all from
+        // the wallpaper's palette
         if (DriftQsStyle.hub) {
             return when (uiState.visualState) {
-                STATE_ACTIVE ->
+                STATE_ACTIVE -> {
+                    val on = bloomTone(android.R.color.system_accent1_100)
+                    val onText = bloomTone(android.R.color.system_accent1_900)
                     TileColors(
-                        background = HubOn,
-                        iconBackground = HubOn,
-                        label = HubOnContent,
-                        secondaryLabel = HubOnContent.copy(alpha = 0.75f),
-                        icon = HubOnContent,
+                        background = on,
+                        iconBackground = on,
+                        label = onText,
+                        secondaryLabel = onText.copy(alpha = 0.72f),
+                        icon = onText,
                     )
-                STATE_INACTIVE ->
+                }
+                STATE_INACTIVE -> {
+                    val off = bloomTone(android.R.color.system_accent2_800)
+                    val offText = bloomTone(android.R.color.system_accent2_50)
                     TileColors(
-                        background = Color.White.copy(alpha = 0.07f),
+                        background = off,
                         iconBackground = Color.Transparent,
-                        label = Color.White,
-                        secondaryLabel = Color.White.copy(alpha = 0.7f),
-                        icon = Color.White,
+                        label = offText,
+                        secondaryLabel = offText.copy(alpha = 0.7f),
+                        icon = offText,
                     )
-                else ->
+                }
+                else -> {
+                    val off = bloomTone(android.R.color.system_accent2_800)
+                    val offText = bloomTone(android.R.color.system_accent2_50)
                     TileColors(
-                        background = Color.White.copy(alpha = 0.03f),
+                        background = off.copy(alpha = 0.45f),
                         iconBackground = Color.Transparent,
-                        label = Color.White.copy(alpha = 0.38f),
-                        secondaryLabel = Color.White.copy(alpha = 0.38f),
-                        icon = Color.White.copy(alpha = 0.38f),
+                        label = offText.copy(alpha = 0.38f),
+                        secondaryLabel = offText.copy(alpha = 0.38f),
+                        icon = offText.copy(alpha = 0.38f),
                     )
+                }
             }
         }
         // DriftVaneOS: Classic Quick Settings fills the whole tile with the accent color when
@@ -671,8 +675,9 @@ private object TileDefaults {
 
     @Composable
     fun tileRadius(uiState: TileUiState): Dp {
-        // bitDroid Hub: pills for big tiles, circles for small ones (the corner clamps to half)
-        if (DriftQsStyle.hub) return 100.dp
+        // bitDroid Bloom: tiles morph shape with their state, Material You style: a soft rounded
+        // square when off, a full pill (or circle for small tiles) when on
+        if (DriftQsStyle.hub) return if (uiState.visualState == STATE_ACTIVE) 100.dp else 22.dp
         // DriftVaneOS: Classic Quick Settings uses one rounded-rectangle shape for every state.
         if (DriftQsStyle.classic) return ActiveTileCornerRadius
         return when (uiState.visualState) {

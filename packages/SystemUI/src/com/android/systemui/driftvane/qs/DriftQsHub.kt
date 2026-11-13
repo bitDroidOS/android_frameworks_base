@@ -64,14 +64,35 @@ import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.driftvane.glance.DriftGlanceRepository
+import com.android.systemui.driftvane.glance.CookieArt
+import com.android.systemui.driftvane.glance.CookieButtonGroup
+import com.android.systemui.driftvane.glance.CookieWave
+import com.android.systemui.driftvane.glance.cookieTones
+import com.android.systemui.driftvane.glance.liveProgress
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val HubOn = Color(0xFFEADDFF)
 private val HubOnContent = Color(0xFF21005D)
-private val HubOutline = Color.White.copy(alpha = 0.32f)
-private val HubSurface = Color.White.copy(alpha = 0.07f)
+
+/** bitDroid Bloom: Material You tones for the Hub row. */
+private data class HubTones(val surface: Color, val fillTop: Color, val fill: Color, val onFill: Color, val onSurface: Color)
+
+@Composable
+private fun hubTones(): HubTones {
+    val context = LocalContext.current
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    return remember(conf) {
+        fun g(id: Int, fb: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fb) }
+        HubTones(
+            surface = g(android.R.color.system_accent2_800, 0xFF332D41),
+            fillTop = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+            fill = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
+            onFill = g(android.R.color.system_accent1_900, 0xFF21005D),
+            onSurface = g(android.R.color.system_accent2_50, 0xFFF6EDFF),
+        )
+    }
+}
 
 /**
  * bitDroid Hub: the row under the tiles. A media card (album art, title, artist, progress,
@@ -95,51 +116,51 @@ fun DriftQsHubRow(
 
 @Composable
 private fun HubMediaCard(glance: DriftGlanceRepository, modifier: Modifier) {
+    // bitDroid Bloom: the cookie player card (light Material You surface, cookie album art,
+    // wavy progress and the squishy previous / play / next group)
     val media by glance.media.mediaEvent.collectAsState()
     val m = media
+    val ct = cookieTones()
     val art = remember(m?.albumArt) {
         runCatching { m?.albumArt?.toBitmap(320, 320)?.asImageBitmap() }.getOrNull()
     }
-    val shape = RoundedCornerShape(28.dp)
-    Box(
+    Column(
         modifier
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF6D47D1), Color(0xFFB83A5E))))
+            .clip(RoundedCornerShape(30.dp))
+            .background(ct.container)
             .clickable(remember { MutableInteractionSource() }, indication = null) { glance.openMusic() }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        if (art != null) {
-            Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CookieArt(art, 48.dp, m?.isPlaying == true, ct)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(m?.track ?: "Nothing playing", color = ct.onContainer, fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (m == null) "Tap to open music" else m.artist,
+                    color = ct.onContainer.copy(alpha = 0.7f), fontSize = 12.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (m != null) {
+                    Spacer(Modifier.height(3.dp))
+                    CookieWave(liveProgress(m), m.isPlaying, ct.onContainer, Modifier.fillMaxWidth().height(6.dp))
+                }
+            }
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x33000000), Color(0xCC000000)))))
-        if (m == null) {
-            Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                Text("Nothing playing", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Tap to open music", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
-            }
-        } else {
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HubRoundButton(Modifier.size(32.dp), filled = false, onClick = { glance.skipPrev() }) { drawSkip(it, forward = false) }
-                HubRoundButton(Modifier.size(40.dp), filled = true, onClick = { glance.togglePlayPause() }) {
-                    if (m.isPlaying) drawPause(it) else drawPlay(it)
-                }
-                HubRoundButton(Modifier.size(32.dp), filled = false, onClick = { glance.skipNext() }) { drawSkip(it, forward = true) }
-            }
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp)) {
-                Text(m.track, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (m.artist.isNotBlank()) {
-                    Text(m.artist, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) {
-                    Box(Modifier.fillMaxWidth(m.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White))
-                }
-            }
+        if (m != null) {
+            CookieButtonGroup(
+                playing = m.isPlaying,
+                tones = ct,
+                onPrev = { glance.skipPrev() },
+                onToggle = { glance.togglePlayPause() },
+                onNext = { glance.skipNext() },
+                modifier = Modifier.fillMaxWidth(),
+                small = 38.dp,
+                wide = 70.dp,
+                height = 44.dp,
+            )
         }
     }
 }
@@ -195,8 +216,9 @@ private fun HubSlider(
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
     val shape = RoundedCornerShape(28.dp)
+    val tones = hubTones()
     BoxWithConstraints(
-        modifier.clip(shape).background(HubSurface).border(1.4.dp, HubOutline, shape)
+        modifier.clip(shape).background(tones.surface)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -219,10 +241,10 @@ private fun HubSlider(
         val v = value.coerceIn(0f, 1f)
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(v)
-                .background(Brush.verticalGradient(listOf(HubOn, Color(0xFFCBB8FF))))
+                .background(Brush.verticalGradient(listOf(tones.fillTop, tones.fill)))
         )
         Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).size(20.dp)) {
-            glyph(if (v > 0.12f) HubOnContent else Color.White)
+            glyph(if (v > 0.12f) tones.onFill else tones.onSurface)
         }
     }
 }
