@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import com.android.systemui.driftvane.glance.cookieShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +75,7 @@ fun RingerCircleButton(
             Box(
                 modifier = Modifier
                     .size(RingerRowIconSize)
-                    .clip(CircleShape)
+                    .clip(BloomScallop) // bitDroid: Material You scalloped cookie
                     .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
@@ -102,7 +103,7 @@ fun AuroraRingerButton(
         modifier = modifier
             .size(AuroraRingerSize)
             .graphicsLayer { this.alpha = bubbleAlpha }
-            .clip(CircleShape)
+            .clip(BloomScallop) // bitDroid: Material You scalloped cookie
             .background(AuroraPillColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -158,7 +159,7 @@ fun RingerRow(
             modifier = Modifier
                 .size(RingerRowIconSize)
                 .offset(x = animatedX.dp, y = RingerRowOuterPadding)
-                .clip(CircleShape)
+                .clip(BloomScallop) // bitDroid: Material You scalloped cookie
                 .background(primary)
         )
 
@@ -252,3 +253,6 @@ private fun ringerIndicatorX(panelWidth: Dp, modeCount: Int, activeIndex: Int): 
         }
     }
 }
+
+/** bitDroid: the ringer button and the ringer row's selection are scalloped Material You cookies. */
+private val BloomScallop = cookieShape(lobes = 8, amp = 0.09f)

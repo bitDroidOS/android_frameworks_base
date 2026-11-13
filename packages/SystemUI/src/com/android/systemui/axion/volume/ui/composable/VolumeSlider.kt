@@ -180,7 +180,7 @@ fun AppVolumeSlider(
                     colorFilter = if (isMutedOrZero) GrayscaleFilter else null,
                     modifier = Modifier
                         .size(iconSize)
-                        .clip(CircleShape)
+                        .clip(com.android.systemui.driftvane.glance.CookieShape) // bitDroid: app icons as cookies
                         .graphicsLayer { alpha = iconAlpha }
                 )
             } else {
