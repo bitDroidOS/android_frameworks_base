@@ -1,34 +1,11 @@
-<!-- Copyright (C) 2021 The Android Open Source Project
-
-     Licensed under the Apache License, Version 2.0 (the "License");
-     you may not use this file except in compliance with the License.
-     You may obtain a copy of the License at
-
-          http://www.apache.org/licenses/LICENSE-2.0
-
-     Unless required by applicable law or agreed to in writing, software
-     distributed under the License is distributed on an "AS IS" BASIS,
-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-     See the License for the specific language governing permissions and
-     limitations under the License.
--->
-<shape
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
-    android:shape="oval">
-
-    <!-- bitDroid: liquid glass ring around the fingerprint -->
-    <gradient
-        android:angle="270"
-        android:startColor="#5CFFFFFF"
-        android:centerColor="#26FFFFFF"
-        android:endColor="#1AFFFFFF"
-        android:type="linear" />
-    <stroke
-        android:width="1dp"
-        android:color="#80FFFFFF" />
-
-    <size
-        android:width="64dp"
-        android:height="64dp"/>
-</shape>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- bitDroid: fingerprint sits on a twelve-scallop Material You "sunny" shape -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="@android:color/system_accent1_800"
+        android:pathData="M99.00,50.00 L98.67,52.13 L97.76,54.18 L96.49,56.12 L95.14,57.96 L93.99,59.75 L93.25,61.59 L92.98,63.55 L93.07,65.68 L93.32,67.94 L93.45,70.26 L93.21,72.50 L92.44,74.50 L91.09,76.18 L89.27,77.50 L87.20,78.54 L85.11,79.46 L83.22,80.44 L81.66,81.66 L80.44,83.22 L79.46,85.11 L78.54,87.20 L77.50,89.27 L76.18,91.09 L74.50,92.44 L72.50,93.21 L70.26,93.45 L67.94,93.32 L65.68,93.07 L63.55,92.98 L61.59,93.25 L59.75,93.99 L57.96,95.14 L56.12,96.49 L54.18,97.76 L52.13,98.67 L50.00,99.00 L47.87,98.67 L45.82,97.76 L43.88,96.49 L42.04,95.14 L40.25,93.99 L38.41,93.25 L36.45,92.98 L34.32,93.07 L32.06,93.32 L29.74,93.45 L27.50,93.21 L25.50,92.44 L23.82,91.09 L22.50,89.27 L21.46,87.20 L20.54,85.11 L19.56,83.22 L18.34,81.66 L16.78,80.44 L14.89,79.46 L12.80,78.54 L10.73,77.50 L8.91,76.18 L7.56,74.50 L6.79,72.50 L6.55,70.26 L6.68,67.94 L6.93,65.68 L7.02,63.55 L6.75,61.59 L6.01,59.75 L4.86,57.96 L3.51,56.12 L2.24,54.18 L1.33,52.13 L1.00,50.00 L1.33,47.87 L2.24,45.82 L3.51,43.88 L4.86,42.04 L6.01,40.25 L6.75,38.41 L7.02,36.45 L6.93,34.32 L6.68,32.06 L6.55,29.74 L6.79,27.50 L7.56,25.50 L8.91,23.82 L10.73,22.50 L12.80,21.46 L14.89,20.54 L16.78,19.56 L18.34,18.34 L19.56,16.78 L20.54,14.89 L21.46,12.80 L22.50,10.73 L23.82,8.91 L25.50,7.56 L27.50,6.79 L29.74,6.55 L32.06,6.68 L34.32,6.93 L36.45,7.02 L38.41,6.75 L40.25,6.01 L42.04,4.86 L43.88,3.51 L45.82,2.24 L47.87,1.33 L50.00,1.00 L52.13,1.33 L54.18,2.24 L56.12,3.51 L57.96,4.86 L59.75,6.01 L61.59,6.75 L63.55,7.02 L65.68,6.93 L67.94,6.68 L70.26,6.55 L72.50,6.79 L74.50,7.56 L76.18,8.91 L77.50,10.73 L78.54,12.80 L79.46,14.89 L80.44,16.78 L81.66,18.34 L83.22,19.56 L85.11,20.54 L87.20,21.46 L89.27,22.50 L91.09,23.82 L92.44,25.50 L93.21,27.50 L93.45,29.74 L93.32,32.06 L93.07,34.32 L92.98,36.45 L93.25,38.41 L93.99,40.25 L95.14,42.04 L96.49,43.88 L97.76,45.82 L98.67,47.87Z" />
+</vector>

@@ -310,7 +310,7 @@ object DeviceEntryIconViewBinder {
                     }
                     launch("$TAG#bgViewModel.color") {
                         bgViewModel.color.collect { _ ->
-                            // bitDroid: the fingerprint circle is liquid glass, not a flat color
+                            // bitDroid: the fingerprint sits on its own Material You scalloped shape (no flat tint)
                             bgView.imageTintList = null
                         }
                     }

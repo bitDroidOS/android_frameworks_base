@@ -34,7 +34,7 @@ abstract class BaseShortcutSection : KeyguardSection() {
                 background =
                     ResourcesCompat.getDrawable(
                         context.resources,
-                        R.drawable.keyguard_bottom_affordance_bg,
+                        R.drawable.bitdroid_affordance_cookie, // bitDroid: the left shortcut is a cookie
                         context.theme
                     )
                 foreground =
@@ -63,7 +63,7 @@ abstract class BaseShortcutSection : KeyguardSection() {
                 background =
                     ResourcesCompat.getDrawable(
                         context.resources,
-                        R.drawable.keyguard_bottom_affordance_bg,
+                        R.drawable.bitdroid_affordance_clover, // bitDroid: the right shortcut is a clover
                         context.theme
                     )
                 foreground =

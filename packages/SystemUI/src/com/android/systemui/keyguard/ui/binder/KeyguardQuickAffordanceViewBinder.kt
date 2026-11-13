@@ -224,12 +224,13 @@ constructor(
         }
 
         view.isActivated = viewModel.isActivated
+        // bitDroid: dark Material You icons on the light cookie / clover shapes
         view.drawable.setTint(
             view.context.getColor(
                 if (viewModel.isActivated) {
-                    com.android.internal.R.color.materialColorOnPrimaryFixed
+                    android.R.color.system_accent3_900
                 } else {
-                    com.android.internal.R.color.materialColorOnSurface
+                    android.R.color.system_accent1_900
                 }
             )
         )
@@ -316,8 +317,12 @@ constructor(
         view: View,
         isBlurSupported: Boolean,
     ): ColorStateList? {
-        // bitDroid: shortcuts that are off keep their liquid glass look (no flat tint)
+        // bitDroid: shortcuts keep their Material You cookie / clover color when off, and turn
+        // the wallpaper's third (tertiary) color when on, like a flashlight that's lit
         if (!viewModel.isSelected && !viewModel.isActivated) return null
+        if (viewModel.isActivated) {
+            return ColorStateList.valueOf(view.context.getColor(android.R.color.system_accent3_200))
+        }
         return if (!viewModel.isSelected) {
             ColorStateList.valueOf(
                 view.context.getColor(

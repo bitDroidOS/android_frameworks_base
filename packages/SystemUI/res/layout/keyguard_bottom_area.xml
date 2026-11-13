@@ -68,7 +68,7 @@
         android:scaleType="fitCenter"
         android:padding="@dimen/keyguard_affordance_fixed_padding"
         android:tint="@color/materialColorOnSurface"
-        android:background="@drawable/keyguard_bottom_affordance_bg"
+        android:background="@drawable/bitdroid_affordance_cookie"
         android:foreground="@drawable/keyguard_bottom_affordance_selected_border"
         android:visibility="invisible" />
 
@@ -82,7 +82,7 @@
         android:scaleType="fitCenter"
         android:padding="@dimen/keyguard_affordance_fixed_padding"
         android:tint="@color/materialColorOnSurface"
-        android:background="@drawable/keyguard_bottom_affordance_bg"
+        android:background="@drawable/bitdroid_affordance_clover"
         android:foreground="@drawable/keyguard_bottom_affordance_selected_border"
         android:visibility="invisible" />
 
