@@ -163,7 +163,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     // Theme variant: Vibrant, Tonal, Expressive, etc
     @VisibleForTesting
     @ThemeStyle.Type
-    protected int mThemeStyle = ThemeStyle.TONAL_SPOT;
+    // bitDroid: Vibrant is the default color style (users can still pick another)
+    protected int mThemeStyle = ThemeStyle.VIBRANT;
     // Accent colors overlay
     private FabricatedOverlay mAccentOverlay;
     // Neutral system colors overlay
@@ -913,7 +914,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 }
             } catch (JSONException | IllegalArgumentException e) {
                 Log.i(TAG, "Failed to parse THEME_CUSTOMIZATION_OVERLAY_PACKAGES.", e);
-                style = ThemeStyle.TONAL_SPOT;
+                // bitDroid: no style picked yet means the bitDroid default, Vibrant
+                style = ThemeStyle.VIBRANT;
             }
         }
         return style;
@@ -938,8 +940,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
         Pair<Integer, String> fallbackTheme = themeMap.get("*");
         if (fallbackTheme == null) {
-            Log.d(TAG, "Theming wildcard not found. Fallback to TONAL_SPOT|" + COLOR_SOURCE_HOME);
-            fallbackTheme = new Pair<>(ThemeStyle.TONAL_SPOT, COLOR_SOURCE_HOME);
+            Log.d(TAG, "Theming wildcard not found. Fallback to VIBRANT|" + COLOR_SOURCE_HOME);
+            fallbackTheme = new Pair<>(ThemeStyle.VIBRANT, COLOR_SOURCE_HOME);
         }
 
         String deviceColorPropertyValue = mSystemPropertiesHelper.get(deviceColorProperty);
