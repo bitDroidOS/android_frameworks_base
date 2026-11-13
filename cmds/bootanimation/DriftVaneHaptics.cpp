@@ -30,8 +30,8 @@ using aidl::android::hardware::vibrator::IVibrator;
 
 namespace {
 
-constexpr size_t kDriftFrame = 18;  // bitDroid: the shapes land
-constexpr size_t kVaneFrame = 131;  // bitDroid: the knob snaps on
+constexpr size_t kDriftFrame = 150;  // bitDroid: the cookie knob drops into the switch
+constexpr size_t kVaneFrame = 168;  // bitDroid: the knob snaps across
 
 std::shared_ptr<IVibrator> vibrator() {
     // Keep looking until the vibrator HAL is up (it may start after the boot animation does).
