@@ -402,8 +402,17 @@ object DriftGlanceBarPanel {
     private fun tones(): PanelTones {
         val context = LocalContext.current
         val conf = LocalConfiguration.current
-        return remember(conf) {
+        val dark = rememberGlanceDark()
+        return remember(conf, dark) {
             fun g(id: Int, fallback: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fallback) }
+            if (dark) return@remember PanelTones(
+                container = g(android.R.color.system_accent2_800, 0xFF332D41),
+                onContainer = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+                primary = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
+                onPrimary = g(android.R.color.system_accent1_900, 0xFF21005D),
+                tonal = g(android.R.color.system_accent1_700, 0xFF4F378B),
+                onTonal = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+            )
             PanelTones(
                 container = g(android.R.color.system_accent1_100, 0xFFEADDFF),
                 onContainer = g(android.R.color.system_accent1_900, 0xFF21005D),

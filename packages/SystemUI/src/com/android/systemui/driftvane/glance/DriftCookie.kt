@@ -83,12 +83,40 @@ internal data class CookieTones(
     val onPrimary: Color,
 )
 
+/** bitDroid: Settings › Glance bar › Dark style. When on, the pills and players use deep tones. */
+internal const val GLANCE_DARK_SETTING = "bitdroid_glance_dark"
+
+@Composable
+internal fun rememberGlanceDark(): Boolean {
+    val context = LocalContext.current
+    fun read() = android.provider.Settings.Secure.getInt(context.contentResolver, GLANCE_DARK_SETTING, 0) == 1
+    var dark by remember { androidx.compose.runtime.mutableStateOf(read()) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { dark = read() }
+        }
+        context.contentResolver.registerContentObserver(
+            android.provider.Settings.Secure.getUriFor(GLANCE_DARK_SETTING), false, observer)
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    return dark
+}
+
 @Composable
 internal fun cookieTones(): CookieTones {
     val context = LocalContext.current
     val conf = LocalConfiguration.current
-    return remember(conf) {
+    val dark = rememberGlanceDark()
+    return remember(conf, dark) {
         fun g(id: Int, fb: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fb) }
+        if (dark) return@remember CookieTones(
+            container = g(android.R.color.system_accent2_800, 0xFF332D41),
+            onContainer = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+            tonal = g(android.R.color.system_accent1_700, 0xFF4F378B),
+            onTonal = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+            primary = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
+            onPrimary = g(android.R.color.system_accent1_900, 0xFF21005D),
+        )
         CookieTones(
             container = g(android.R.color.system_accent1_100, 0xFFEADDFF),
             onContainer = g(android.R.color.system_accent1_900, 0xFF21005D),
