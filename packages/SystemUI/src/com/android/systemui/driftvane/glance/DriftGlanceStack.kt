@@ -138,11 +138,19 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     // for 1 second and then the player comes back; with no music it stays as long as you're
     // plugged in, until music starts.
     // Only a real plug-in that lasts counts: the charger has to stay charging for a moment
-    // before the pill shows, so a blip never flashes it. Turning the screen on while already
-    // charging doesn't count as plugging in.
+    // before the pill shows, so a blip never flashes it. Waking the phone while it's charging
+    // shows the pill for a second too, then the player comes back.
     var charging by remember { mutableStateOf(battery.plugged) }
     var justPlugged by remember { mutableStateOf(false) }
     val hasMedia = media?.track?.isNotBlank() == true
+    LaunchedEffect(show) {
+        if (show && repo.battery.value.plugged) {
+            charging = true
+            justPlugged = true
+            delay(1000)
+            justPlugged = false
+        }
+    }
     LaunchedEffect(battery.plugged) {
         if (battery.plugged) {
             if (!charging) {
