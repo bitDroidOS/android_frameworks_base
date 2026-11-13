@@ -100,9 +100,9 @@ constructor(
 
     private val fgIconColor: Flow<Int> =
         configurationInteractor.onAnyConfigurationChange
-            .map { Utils.getColorAttrDefaultColor(context, android.R.attr.textColorPrimary) }
+            .map { context.getColor(android.R.color.system_accent1_100) }
             .onStart {
-                emit(Utils.getColorAttrDefaultColor(context, android.R.attr.textColorPrimary))
+                emit(context.getColor(android.R.color.system_accent1_100))
             }
     private val fgIconPadding: Flow<Int> = udfpsOverlayInteractor.iconPadding
     val fgViewModel: Flow<DeviceEntryForegroundViewModel.ForegroundIconViewModel> =

@@ -79,7 +79,12 @@ constructor(
             override fun onChange(selfChange: Boolean) = applyFingerprintStyle()
         }
 
+    // bitDroid: the fingerprint and lock icons always use the picked Material You color
+    private fun bloomTint() = android.content.res.ColorStateList.valueOf(
+        context.getColor(android.R.color.system_accent1_100))
+
     init {
+        iconView.imageTintList = bloomTint()
         setupIconStates()
         setupIconTransitions()
         setupAccessibilityDelegate()
@@ -291,6 +296,12 @@ constructor(
         applyFingerprintStyle()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+        super.onConfigurationChanged(newConfig)
+        // a new wallpaper / style color arrives as a configuration change
+        applyFingerprintStyle()
+    }
+
     override fun onDetachedFromWindow() {
         runCatching { context.contentResolver.unregisterContentObserver(fpObserver) }
         super.onDetachedFromWindow()
@@ -311,7 +322,9 @@ constructor(
         }
         val d: Drawable = context.getDrawable(res)?.mutate() ?: return
         d.bounds = fpDrawable.bounds
-        iconView.imageTintList?.let { d.setTintList(it) }
+        val tint = bloomTint()
+        d.setTintList(tint)
+        iconView.imageTintList = tint
         fpDrawable.drawable = d
         fpDrawable.invalidateSelf()
         iconView.invalidate()
