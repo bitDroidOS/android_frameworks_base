@@ -253,8 +253,13 @@ object DeviceEntryIconViewBinder {
                                         viewModel.type.contentDescriptionResId
                                     )
                             }
+                            // bitDroid: the fingerprint uses the system's Material You color (the
+                            // light tone, on its deep scalloped shape), not the wallpaper text accent
                             fgIconView.imageTintList =
-                                ColorStateList.valueOf(overrideColor?.toArgb() ?: viewModel.tint)
+                                ColorStateList.valueOf(
+                                    overrideColor?.toArgb()
+                                        ?: fgIconView.context.getColor(android.R.color.system_accent1_100)
+                                )
                             fgIconView.setPadding(
                                 viewModel.padding,
                                 viewModel.padding,
