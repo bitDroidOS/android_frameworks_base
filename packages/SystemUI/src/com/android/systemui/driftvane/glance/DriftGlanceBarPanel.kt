@@ -210,6 +210,13 @@ object DriftGlanceBarPanel {
         val sx = remember { Animatable(0.3f) }
         val sy = remember { Animatable(0.1f) }
         val alpha = remember { Animatable(0f) }
+        val buttonsIn = remember { Animatable(0f) }
+        LaunchedEffect(isOpen) {
+            if (isOpen) launch {
+                delay(150)
+                buttonsIn.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 420f))
+            } else buttonsIn.animateTo(0f, tween(120))
+        }
         LaunchedEffect(isOpen) {
             if (isOpen) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -267,18 +274,11 @@ object DriftGlanceBarPanel {
                     }
                     .clip(RoundedCornerShape(32.dp))
                     .background(tones.container)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(32.dp))
                     .padding(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val art = rememberArt(m.albumArt)
-                    Box(
-                        Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(tones.tonal),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Icon(Icons.Filled.MusicNote, null, tint = tones.onTonal, modifier = Modifier.size(28.dp))
-                    }
+                    CookieArt(art, 64.dp, m.isPlaying, cookieTones())
                     Spacer(Modifier.width(14.dp))
                     AnimatedContent(
                         targetState = m.track to m.artist,
@@ -298,28 +298,22 @@ object DriftGlanceBarPanel {
                             }
                         }
                     }
-                    EqBars(m.isPlaying, Modifier.height(16.dp))
+                    EqBars(m.isPlaying, Modifier.height(16.dp), tones.onContainer)
                 }
                 Spacer(Modifier.height(10.dp))
-                Seek(repo, m, tones) { lastTouch = SystemClock.uptimeMillis() }
+                WavySeek(repo, m, tones.onContainer, tones.onContainer, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Squishy(56.dp, 56.dp, tones.tonal, round = true, onClick = {
-                        lastTouch = SystemClock.uptimeMillis(); repo.skipPrev()
-                    }) { Icon(Icons.Filled.SkipPrevious, null, tint = tones.onTonal, modifier = Modifier.size(26.dp)) }
-                    // play / pause morphs from a circle-ish pill into a rounder square while playing
-                    val corner by animateDpAsState(if (m.isPlaying) 22.dp else 36.dp, spring(dampingRatio = 0.5f, stiffness = 500f), label = "pc")
-                    Squishy(104.dp, 64.dp, tones.primary, corner = corner, onClick = {
-                        lastTouch = SystemClock.uptimeMillis(); repo.togglePlayPause()
-                    }) { PlayPauseIcon(m.isPlaying, tones.onPrimary, 30.dp) }
-                    Squishy(56.dp, 56.dp, tones.tonal, round = true, onClick = {
-                        lastTouch = SystemClock.uptimeMillis(); repo.skipNext()
-                    }) { Icon(Icons.Filled.SkipNext, null, tint = tones.onTonal, modifier = Modifier.size(26.dp)) }
-                }
+                CookieButtonGroup(
+                    playing = m.isPlaying,
+                    tones = cookieTones(),
+                    onPrev = { lastTouch = SystemClock.uptimeMillis(); repo.skipPrev() },
+                    onToggle = { lastTouch = SystemClock.uptimeMillis(); repo.togglePlayPause() },
+                    onNext = { lastTouch = SystemClock.uptimeMillis(); repo.skipNext() },
+                    modifier = Modifier.fillMaxWidth().graphicsLayer {
+                        this.alpha = buttonsIn.value.coerceIn(0f, 1f)
+                        translationY = (1f - buttonsIn.value) * 10.dp.toPx()
+                    },
+                )
             }
         }
     }
@@ -411,12 +405,12 @@ object DriftGlanceBarPanel {
         return remember(conf) {
             fun g(id: Int, fallback: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fallback) }
             PanelTones(
-                container = g(android.R.color.system_neutral1_900, 0xFF1C1B1F),
-                onContainer = g(android.R.color.system_neutral1_50, 0xFFF4EFF4),
-                primary = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
-                onPrimary = g(android.R.color.system_accent1_800, 0xFF381E72),
-                tonal = g(android.R.color.system_accent2_700, 0xFF4A4458),
-                onTonal = g(android.R.color.system_accent2_100, 0xFFE8DEF8),
+                container = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+                onContainer = g(android.R.color.system_accent1_900, 0xFF21005D),
+                primary = g(android.R.color.system_accent1_800, 0xFF381E72),
+                onPrimary = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+                tonal = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
+                onTonal = g(android.R.color.system_accent1_900, 0xFF21005D),
             )
         }
     }

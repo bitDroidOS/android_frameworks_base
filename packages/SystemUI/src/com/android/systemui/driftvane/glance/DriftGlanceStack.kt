@@ -199,7 +199,8 @@ private fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val art = rememberArt(media.albumArt)
-    val tint = remember(art) { artTint(art, dark = false) }
+    // bitDroid: the cookie look, colored from the wallpaper's Material You palette
+    val ct = cookieTones()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
@@ -216,10 +217,9 @@ private fun MiniPlayer(
                 translationY = (1f - e) * 24.dp.toPx()
                 alpha = e.coerceIn(0f, 1f)
             }
-            .clip(MiniShape)
+            .clip(RoundedCornerShape(50))
+            .background(ct.container)
     ) {
-    GlowBackground(tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
-    Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.16f), MiniShape))
     Row(
         Modifier
             .fillMaxSize()
@@ -270,7 +270,7 @@ private fun MiniPlayer(
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Vinyl(art, media.isPlaying, 36.dp)
+            CookieArt(art, 40.dp, media.isPlaying, ct)
             Spacer(Modifier.width(10.dp))
             AnimatedContent(
                 targetState = media.track to media.artist,
@@ -282,21 +282,23 @@ private fun MiniPlayer(
                 modifier = Modifier.weight(1f),
             ) { (track, artist) ->
                 Column {
-                    Text(track, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    Text(track, color = ct.onContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (artist.isNotBlank()) {
-                        Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+                        Text(artist, color = ct.onContainer.copy(alpha = 0.7f), fontSize = 11.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Spacer(Modifier.height(3.dp))
+                    CookieWave(liveProgress(media), media.isPlaying, ct.onContainer, Modifier.width(110.dp).height(6.dp))
                 }
             }
         }
-        EqBars(media.isPlaying, Modifier.padding(end = 8.dp))
+        EqBars(media.isPlaying, Modifier.padding(end = 8.dp), ct.onContainer)
         Box(
             Modifier.size(38.dp).bouncyClick(enabled = enabled, onClick = onToggle)
-                .clip(CircleShape).background(Glow.Lilac),
+                .clip(CircleShape).background(ct.primary),
             contentAlignment = Alignment.Center,
-        ) { PlayPauseIcon(media.isPlaying, Glow.OnLilac, 20.dp) }
+        ) { PlayPauseIcon(media.isPlaying, ct.onPrimary, 20.dp) }
     }
     }
 }
@@ -319,7 +321,7 @@ internal fun PlayPauseIcon(playing: Boolean, tint: Color, size: Dp) {
 
 /** Three little bars that bounce while music plays and settle when paused. */
 @Composable
-internal fun EqBars(playing: Boolean, modifier: Modifier = Modifier) {
+internal fun EqBars(playing: Boolean, modifier: Modifier = Modifier, color: Color = Color.White.copy(alpha = 0.85f)) {
     val tr = rememberInfiniteTransition("eq")
     val h = listOf(520, 380, 650).mapIndexed { i, d ->
         tr.animateFloat(0.25f, 1f, infiniteRepeatable(tween(d, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "eq$i")
@@ -328,7 +330,7 @@ internal fun EqBars(playing: Boolean, modifier: Modifier = Modifier) {
     Row(modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.5.dp), verticalAlignment = Alignment.Bottom) {
         h.forEach { v ->
             val f = 0.2f + (v.value - 0.2f) * on
-            Box(Modifier.width(3.dp).fillMaxHeight(f).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.85f)))
+            Box(Modifier.width(3.dp).fillMaxHeight(f).clip(RoundedCornerShape(2.dp)).background(color))
         }
     }
 }

@@ -121,7 +121,6 @@ private fun GlanceBarPill(
     maxWidth: Dp,
 ) {
     val art = rememberArt(media.albumArt)
-    val tint = remember(art) { artTint(art, dark = false) }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -137,94 +136,67 @@ private fun GlanceBarPill(
     val pressed by src.collectIsPressedAsState()
     val squish by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.45f, stiffness = 650f), label = "sq")
 
-    Box(
+    // bitDroid: the cookie pill. Closed, it's only the turning cookie art and the music app's
+    // icon in one small tonal capsule, colored from the wallpaper's Material You palette.
+    val tones = cookieTones()
+    val appIcon = rememberArt(media.appIcon)
+    Row(
         Modifier
             .padding(end = 6.dp)
             .height(26.dp)
-            .widthIn(max = maxWidth)
             .onGloballyPositioned { val b = it.boundsInWindow(); centerX = b.center.x }
             .graphicsLayer {
                 scaleX = bump.value * squish
                 scaleY = bump.value * (1f + (1f - squish) * 0.5f)
+                translationX = dragX.value
             }
-            // one shape for everything: the gradient is clipped to the pill and the outline is
-            // drawn on the same pill, so nothing can stick out past the line
             .clip(BarShape)
-            .border(1.dp, Color.White.copy(alpha = 0.18f), BarShape)
-    ) {
-        // matchParentSize: the gradient only covers the pill, never more
-        GlowBackground(Modifier.matchParentSize().clip(BarShape), tint = tint, energy = if (media.isPlaying) 1f else 0.35f)
-        Row(
-            Modifier
-                .pointerInput(Unit) {
-                    var tx = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { tx = 0f },
-                        onDragEnd = {
-                            if (abs(tx) > 50f) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (tx < 0) repo.skipNext() else repo.skipPrev()
-                            }
-                            scope.launch { dragX.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 500f)) }
-                        },
-                        onDragCancel = { scope.launch { dragX.animateTo(0f) } },
-                    ) { change, d ->
-                        change.consume()
-                        tx += d
-                        scope.launch { dragX.snapTo((tx * 0.4f).coerceIn(-28f, 28f)) }
-                    }
-                }
-                .combinedClickable(
-                    interactionSource = src,
-                    indication = null,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        DriftGlanceBarPanel.toggle(context, repo, centerX)
+            .background(tones.container)
+            .pointerInput(Unit) {
+                var tx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { tx = 0f },
+                    onDragEnd = {
+                        if (abs(tx) > 50f) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (tx < 0) repo.skipNext() else repo.skipPrev()
+                        }
+                        scope.launch { dragX.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 500f)) }
                     },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        repo.openMusic()
-                    },
-                )
-                .padding(start = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier.weight(1f, fill = false).graphicsLayer {
-                    translationX = dragX.value
-                    alpha = 1f - abs(dragX.value) / 60f
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SpinArt(art, media.isPlaying)
-                Spacer(Modifier.width(7.dp))
-                AnimatedContent(
-                    targetState = media.track,
-                    transitionSpec = {
-                        (fadeIn(tween(240)) + slideInVertically(spring(dampingRatio = 0.75f, stiffness = 420f)) { it }) togetherWith
-                            (fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it })
-                    },
-                    label = "barTrack",
-                    // takes what's left, so a long title shrinks instead of pushing the button out
-                    modifier = Modifier.weight(1f, fill = false),
-                ) { track ->
-                    Text(
-                        track,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.widthIn(max = 110.dp)
-                            .then(if (media.isPlaying) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
-                    )
+                    onDragCancel = { scope.launch { dragX.animateTo(0f) } },
+                ) { change, d ->
+                    change.consume()
+                    tx += d
+                    scope.launch { dragX.snapTo((tx * 0.3f).coerceIn(-14f, 14f)) }
                 }
             }
-            // the EQ bars sit at the end (play / pause lives in the mini player)
-            Spacer(Modifier.width(7.dp))
-            EqBars(media.isPlaying, Modifier.height(10.dp))
-            Spacer(Modifier.width(5.dp))
+            .combinedClickable(
+                interactionSource = src,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    DriftGlanceBarPanel.toggle(context, repo, centerX)
+                },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    repo.openMusic()
+                },
+            )
+            .padding(start = 2.dp, end = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CookieArt(art, 22.dp, media.isPlaying, tones)
+        Spacer(Modifier.width(4.dp))
+        Box(
+            Modifier.size(20.dp).clip(RoundedCornerShape(7.dp))
+                .background(if (appIcon == null) tones.primary else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (appIcon != null) {
+                Image(appIcon, null, Modifier.size(20.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Crop)
+            } else {
+                Icon(Icons.Filled.MusicNote, null, tint = tones.onPrimary, modifier = Modifier.size(12.dp))
+            }
         }
     }
 }

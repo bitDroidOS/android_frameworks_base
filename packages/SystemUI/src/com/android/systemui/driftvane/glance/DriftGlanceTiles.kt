@@ -352,10 +352,10 @@ internal fun BloomCardPlayerPage(
     val t = tileTones()
     val context = LocalContext.current
     val conf = LocalConfiguration.current
-    val (card, onCard) = remember(conf) {
-        fun g(id: Int, fb: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fb) }
-        g(android.R.color.system_accent1_700, 0xFF4F378B) to g(android.R.color.system_accent1_100, 0xFFEADDFF)
-    }
+    // bitDroid: the cookie look (light Material You surface, dark accents)
+    val ct = cookieTones()
+    val card = ct.container
+    val onCard = ct.onContainer
     if (media == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Nothing playing", color = t.onSurface.copy(alpha = 0.7f), fontSize = 16.sp)
@@ -370,7 +370,7 @@ internal fun BloomCardPlayerPage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // album art: square, as big as the card allows
-            Tile(t.secondary, Modifier.weight(1f, fill = false).aspectRatio(1f).pop(stagger(1)), corner = 26.dp,
+            Tile(ct.tonal, Modifier.weight(1f, fill = false).aspectRatio(1f).pop(stagger(1)).clip(CookieShape), corner = 26.dp,
                 onClick = { repo.openMusic() }) {
                 AnimatedContent(
                     targetState = art,
@@ -407,10 +407,10 @@ internal fun BloomCardPlayerPage(
                         }
                     }
                 }
-                EqBars(media.isPlaying, Modifier.height(16.dp))
+                EqBars(media.isPlaying, Modifier.height(16.dp), onCard)
             }
             Spacer(Modifier.height(8.dp))
-            WavySeek(repo, media, t.primary, onCard, Modifier.fillMaxWidth().pop(stagger(3)))
+            WavySeek(repo, media, onCard, onCard, Modifier.fillMaxWidth().pop(stagger(3)))
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.fillMaxWidth().pop(stagger(4)),
@@ -419,16 +419,16 @@ internal fun BloomCardPlayerPage(
             ) {
                 val extras = media.customActions.take(2)
                 ExtraAction(extras.getOrNull(0), onCard) { repo.media.sendCustomAction(it) }
-                Tile(t.tertiary, Modifier.size(54.dp), corner = 27.dp, onClick = { repo.skipPrev() }) {
-                    Icon(Icons.Filled.SkipPrevious, "Previous", tint = t.onTertiary, modifier = Modifier.size(26.dp))
-                }
-                val corner by animateDpAsState(if (media.isPlaying) 20.dp else 32.dp, spring(dampingRatio = 0.5f, stiffness = 500f), label = "cardPlay")
-                Tile(t.primary, Modifier.width(96.dp).height(64.dp), corner = corner, onClick = { repo.togglePlayPause() }) {
-                    PlayPauseIcon(media.isPlaying, t.onPrimary, 30.dp)
-                }
-                Tile(t.tertiary, Modifier.size(54.dp), corner = 27.dp, onClick = { repo.skipNext() }) {
-                    Icon(Icons.Filled.SkipNext, "Next", tint = t.onTertiary, modifier = Modifier.size(26.dp))
-                }
+                CookieButtonGroup(
+                    playing = media.isPlaying,
+                    tones = ct,
+                    onPrev = { repo.skipPrev() },
+                    onToggle = { repo.togglePlayPause() },
+                    onNext = { repo.skipNext() },
+                    small = 50.dp,
+                    wide = 92.dp,
+                    height = 60.dp,
+                )
                 ExtraAction(extras.getOrNull(1), onCard) { repo.media.sendCustomAction(it) }
             }
         }
@@ -447,7 +447,7 @@ private fun ExtraAction(
         return
     }
     val icon = rememberArt(action.icon)
-    Tile(Color.White.copy(alpha = 0.12f), Modifier.size(40.dp), corner = 20.dp, onClick = { onSend(action.action) }) {
+    Tile(tint.copy(alpha = 0.1f), Modifier.size(40.dp), corner = 20.dp, onClick = { onSend(action.action) }) {
         if (icon != null) {
             Image(icon, action.label, Modifier.size(20.dp),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
@@ -459,7 +459,7 @@ private fun ExtraAction(
 
 /** Wavy seek line with the times under it; drag or tap to jump. */
 @Composable
-private fun WavySeek(
+internal fun WavySeek(
     repo: DriftGlanceRepository,
     media: com.android.systemui.axdynamicbar.model.IslandEvent.Media,
     line: Color,
