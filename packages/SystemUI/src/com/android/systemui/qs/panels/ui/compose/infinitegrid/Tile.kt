@@ -18,6 +18,7 @@
 
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
+import com.android.systemui.driftvane.bloom.bloomSquish
 import android.content.Context
 import android.content.res.Resources
 import android.os.Trace
@@ -394,6 +395,7 @@ fun TileContainer(
     Box(
         modifier =
             modifier
+                .bloomSquish()
                 .height(TileHeight)
                 .fillMaxWidth()
                 .tileCombinedClickable(

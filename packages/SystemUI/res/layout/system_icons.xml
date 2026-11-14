@@ -33,6 +33,15 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"/>
 
+    <!-- bitDroid: Mood Cookie, the battery as a cookie -->
+    <com.android.systemui.driftvane.bloom.MoodCookieView
+        android:id="@+id/bitdroid_mood_cookie"
+        android:layout_width="15dp"
+        android:layout_height="15dp"
+        android:layout_marginEnd="4dp"
+        android:layout_gravity="center_vertical"
+        android:importantForAccessibility="yes" />
+
     <com.android.keyguard.AlphaOptimizedLinearLayout
         android:id="@+id/right_clock_layout"
         android:layout_width="wrap_content"

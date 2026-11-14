@@ -5,6 +5,7 @@
 
 package com.android.systemui.driftvane.qs
 
+import com.android.systemui.driftvane.bloom.bloomSquish
 import android.content.Context
 import android.media.AudioManager
 import android.view.HapticFeedbackConstants
@@ -176,7 +177,7 @@ private fun HubRoundButton(
     Box(
         modifier.clip(CircleShape)
             .background(if (filled) Color.White else Color(0x33000000))
-            .clickable(onClick = onClick),
+            .bloomSquish().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Canvas(Modifier.size(14.dp)) { glyph(fg) } }
 }

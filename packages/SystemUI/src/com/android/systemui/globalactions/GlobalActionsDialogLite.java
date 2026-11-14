@@ -1913,6 +1913,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             Action action = getItem(position);
             Context context = parent.getContext();
             View view = action.create(context, convertView, parent, LayoutInflater.from(context));
+            // bitDroid: power menu buttons squish
+            com.android.systemui.driftvane.bloom.BloomSquish.attachBloomSquish(view);
 
             if (Flags.enableInsetFocusRings()
                     && mResources.getBoolean(

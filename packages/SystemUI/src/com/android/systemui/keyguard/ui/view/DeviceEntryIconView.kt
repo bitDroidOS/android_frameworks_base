@@ -286,6 +286,62 @@ constructor(
         bgView.alpha = 0f
     }
 
+    // bitDroid Bloom Unlock: a burst of Material You petals behind the icon on unlock
+    private var lastIconType: IconType? = null
+    private val bloomView = object : View(context) {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: android.graphics.Canvas) {
+            val cx = width / 2f
+            val cy = height / 2f
+            val r = minOf(width, height) / 2f
+            // eight petals around a scalloped heart
+            p.color = context.getColor(android.R.color.system_accent1_300)
+            for (k in 0 until 8) {
+                c.save()
+                c.rotate(k * 45f, cx, cy)
+                c.drawOval(cx - r * 0.2f, cy - r * 0.98f, cx + r * 0.2f, cy - r * 0.18f, p)
+                c.restore()
+            }
+            p.color = context.getColor(android.R.color.system_accent1_100)
+            val path = android.graphics.Path()
+            for (i in 0..96) {
+                val t = i / 96f * 2f * Math.PI.toFloat()
+                val rr = r * 0.42f * (1f + 0.09f * kotlin.math.cos(8f * t)) / 1.09f
+                val x = cx + rr * kotlin.math.cos(t)
+                val y = cy + rr * kotlin.math.sin(t)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            c.drawPath(path, p)
+        }
+    }.apply { alpha = 0f; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+    init {
+        clipChildren = false
+        clipToPadding = false
+        addView(bloomView, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    fun onIconType(type: IconType, aod: Boolean) {
+        val was = lastIconType
+        lastIconType = type
+        if (type == IconType.UNLOCK && was != null && was != IconType.UNLOCK && !aod) bloomUnlock()
+    }
+
+    fun bloomUnlock() {
+        (parent as? android.view.ViewGroup)?.clipChildren = false
+        bloomView.animate().cancel()
+        bloomView.scaleX = 0.5f
+        bloomView.scaleY = 0.5f
+        bloomView.rotation = 0f
+        bloomView.alpha = 0.95f
+        bloomView.animate().scaleX(4.2f).scaleY(4.2f).rotation(70f).alpha(0f)
+            .setDuration(620)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+            .start()
+        performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         runCatching {

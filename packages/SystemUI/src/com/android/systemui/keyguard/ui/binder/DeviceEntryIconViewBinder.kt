@@ -272,6 +272,8 @@ object DeviceEntryIconViewBinder {
                                 view.getIconState(viewModel.type, viewModel.useAodVariant),
                                 /* merge */ false,
                             )
+                            // bitDroid Bloom Unlock: petals burst out when it turns to unlocked
+                            view.onIconType(viewModel.type, viewModel.useAodVariant)
                             // Invalidate, just in case the padding changes just after icon changes
                             fgIconView.invalidate()
                         }
