@@ -42,14 +42,6 @@
         android:layout_gravity="center_vertical"
         android:importantForAccessibility="yes" />
 
-    <!-- bitDroid: our own battery (Bloom battery) -->
-    <com.android.systemui.driftvane.bloom.BloomBatteryView
-        android:id="@+id/bitdroid_bloom_battery"
-        android:layout_width="30dp"
-        android:layout_height="15dp"
-        android:layout_marginEnd="4dp"
-        android:layout_gravity="center_vertical"
-        android:importantForAccessibility="yes" />
 
     <com.android.keyguard.AlphaOptimizedLinearLayout
         android:id="@+id/right_clock_layout"

@@ -155,14 +155,7 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
     bar.findViewById<View>(c.resources.getIdentifier("bitdroid_mood_cookie", "id", c.packageName))
         ?.visibility = if (sys(c, SB_MOOD, 0) == 1) View.VISIBLE else View.GONE
 
-    // bitDroid's own battery replaces the stock one (switchable)
-    val ownBattery = sys(c, SB_BATTERY, 1) == 1
-    (bar.findViewById<View>(c.resources.getIdentifier("bitdroid_bloom_battery", "id", c.packageName))
-        as? BloomBatteryView)?.let { bb ->
-        bb.visibility = if (ownBattery) View.VISIBLE else View.GONE
-        bb.fg = if (darkIntensity < 0.5f) 0xFFFFFFFF.toInt() else 0xFF1D1B20.toInt()
-    }
-    hideStockBattery(bar, ownBattery)
+    // bitDroid: the system battery is the only battery (the Bloom battery was removed)
 
     val sysIcons = bar.findViewById<View>(c.resources.getIdentifier("system_icons", "id", c.packageName))
     // with the clock on the right it lives inside the icon group: then only the status icons get
@@ -206,20 +199,4 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
             icons.background = null
         }
     }
-}
-
-private fun hideStockBattery(root: View, hide: Boolean) {
-    val id = root.resources.getIdentifier("battery_composable_view", "id", root.context.packageName)
-    if (id != 0) root.findViewById<View>(id)?.let { it.visibility = if (hide) View.GONE else View.VISIBLE }
-    hideStockBatteryViews(root, hide)
-}
-
-private fun hideStockBatteryViews(root: View, hide: Boolean) {
-    if (root is BloomBatteryView || root is MoodCookieView) return
-    val n = root.javaClass.name
-    if (n.contains("BatteryMeterView") || n.endsWith("BatteryView")) {
-        root.visibility = if (hide) View.GONE else View.VISIBLE
-        return
-    }
-    if (root is android.view.ViewGroup) for (i in 0 until root.childCount) hideStockBatteryViews(root.getChildAt(i), hide)
 }

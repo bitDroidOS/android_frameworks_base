@@ -107,7 +107,8 @@ constructor(
         return forcedClockSize?.let { Decision(it, "forcedClockSize") }
             ?: when (clockSizeSetting) {
                 ClockSizeSetting.SMALL -> Decision(ClockSize.SMALL, "clockSizeSetting == SMALL")
-                ClockSizeSetting.DYNAMIC -> evaluateDynamicSize()
+                // bitDroid: the big clock stays big no matter what
+                ClockSizeSetting.DYNAMIC -> Decision(ClockSize.LARGE, "bitDroid: always large")
             }
     }
 

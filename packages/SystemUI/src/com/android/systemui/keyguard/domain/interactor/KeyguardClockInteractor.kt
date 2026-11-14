@@ -129,7 +129,9 @@ constructor(
                 if (selectedSize == ClockSizeSetting.SMALL) {
                     flowOf(ClockSize.SMALL)
                 } else {
-                    dynamicClockSize
+                    // bitDroid: the big clock on its turning cookie stays big, even with media
+                    // playing or notifications showing
+                    flowOf(ClockSize.LARGE)
                 }
             }
             .stateIn(
