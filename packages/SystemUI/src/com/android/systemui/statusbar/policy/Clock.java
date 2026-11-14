@@ -309,6 +309,9 @@ public class Clock extends TextView implements
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
         mNonAdaptedColor = DarkIconDispatcher.getTint(areas, this, tint);
         setTextColor(mNonAdaptedColor);
+        // bitDroid: Bloom status bar (clock cookie + icon capsule, colors from Material You)
+        com.android.systemui.driftvane.bloom.BloomStatusBar.applyBloomStatusBar(
+                this, DarkIconDispatcher.isInAreas(areas, this) ? darkIntensity : 0f);
     }
 
     // Update text color based when shade scrim changes color.
