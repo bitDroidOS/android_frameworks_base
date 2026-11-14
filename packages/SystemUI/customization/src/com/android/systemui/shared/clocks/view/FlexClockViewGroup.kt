@@ -99,8 +99,39 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
         return VRectF.fromTopLeft(offset, childSize)
     }
 
+    // bitDroid: the big lock screen clock sits on a Material You cookie that never stops turning
+    // (it rests while the screen is in always-on display, so it costs nothing there)
+    private var bloomDozing = false
+    private val bloomPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val bloomPath = android.graphics.Path()
+
+    private fun drawBloomCookie(canvas: Canvas) {
+        if (bloomDozing || width == 0 || height == 0) return
+        val r = minOf(width, height) / 2f
+        val cx = width / 2f
+        val cy = height / 2f
+        val lobes = 12
+        val depth = 0.075f
+        val turn = (android.os.SystemClock.uptimeMillis() % 40000L) / 40000f * 2f * Math.PI.toFloat()
+        bloomPath.reset()
+        val steps = lobes * 20
+        for (i in 0..steps) {
+            val t = i.toFloat() / steps * 2f * Math.PI.toFloat()
+            val rr = r * (1f + depth * kotlin.math.cos(lobes * t)) / (1f + depth)
+            val x = cx + rr * kotlin.math.cos(t + turn)
+            val y = cy + rr * kotlin.math.sin(t + turn)
+            if (i == 0) bloomPath.moveTo(x, y) else bloomPath.lineTo(x, y)
+        }
+        bloomPath.close()
+        val c = runCatching { context.getColor(android.R.color.system_accent1_600) }.getOrDefault(0xFF7F67BE.toInt())
+        bloomPaint.color = (c and 0x00FFFFFF) or 0x8C000000.toInt()
+        canvas.drawPath(bloomPath, bloomPaint)
+        if (isAttachedToWindow && isShown) postInvalidateOnAnimation()
+    }
+
     override fun onDraw(canvas: Canvas) {
         logger.onDraw()
+        drawBloomCookie(canvas)
         children.forEach { child ->
             canvas.withSave {
                 translate(digitOffsets.getOrDefault(child.id, 0f), 0f)
@@ -135,6 +166,8 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
     }
 
     override fun animateDoze(isDozing: Boolean, isAnimated: Boolean) {
+        bloomDozing = isDozing
+        invalidate()
         fun executeDozeAnimation() {
             children.forEach { view -> view.animateDoze(isDozing, isAnimated) }
         }
