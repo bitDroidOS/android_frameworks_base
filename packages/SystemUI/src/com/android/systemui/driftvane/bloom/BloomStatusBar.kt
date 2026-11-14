@@ -67,6 +67,8 @@ private fun tone(c: Context, color: Int, dark: Boolean): Int {
 /** A capsule, optionally with a scalloped "cookie" edge, drawn at a fixed height, centered. */
 class BloomCapsule(private val heightPx: Float, private val dp: Float) : Drawable() {
     var cookie = true
+    /** If set, the capsule ends just before this child (the right-side clock). */
+    var endBefore: View? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     fun setColor(c: Int) { if (paint.color != c) { paint.color = c; invalidateSelf() } }
@@ -77,7 +79,8 @@ class BloomCapsule(private val heightPx: Float, private val dp: Float) : Drawabl
         val top = b.exactCenterY() - h / 2
         val r = h / 2
         val l = b.left.toFloat()
-        val w = b.width().toFloat()
+        val stop = endBefore?.takeIf { it.visibility == View.VISIBLE && it.width > 0 }
+        val w = if (stop != null) max(h, stop.left - 4 * dp - l) else b.width().toFloat()
         if (!cookie || w < h) {
             canvas.drawRoundRect(l, top, l + w, top + h, r, r, paint)
             return
@@ -150,7 +153,7 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
 
     // the Mood Cookie can be switched off
     bar.findViewById<View>(c.resources.getIdentifier("bitdroid_mood_cookie", "id", c.packageName))
-        ?.visibility = if (sys(c, SB_MOOD, 1) == 1) View.VISIBLE else View.GONE
+        ?.visibility = if (sys(c, SB_MOOD, 0) == 1) View.VISIBLE else View.GONE
 
     // bitDroid's own battery replaces the stock one (switchable)
     val ownBattery = sys(c, SB_BATTERY, 1) == 1
@@ -167,8 +170,10 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
     var inside = false
     var p = clock.parent
     while (p is View) { if (p === sysIcons) { inside = true; break }; p = p.parent }
-    if (inside && sysIcons?.background is BloomCapsule) sysIcons.background = null
-    val icons = if (inside) bar.findViewById<View>(c.resources.getIdentifier("statusIcons", "id", c.packageName)) else sysIcons
+    (bar.findViewById<View>(c.resources.getIdentifier("statusIcons", "id", c.packageName)))
+        ?.let { if (it.background is BloomCapsule) it.background = null }
+    val icons = sysIcons
+    val rightClock = if (inside) bar.findViewById<View>(c.resources.getIdentifier("right_clock_layout", "id", c.packageName)) else null
     if (style == 0) {
         if (clock.background is BloomCapsule) {
             clock.background = null
@@ -194,7 +199,9 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
                 icons.setPadding((10 * dp).toInt(), icons.paddingTop, (8 * dp).toInt(), icons.paddingBottom)
             }
             ib.cookie = false
+            ib.endBefore = rightClock
             ib.setColor(fill)
+            ib.invalidateSelf()
         } else if (icons.background is BloomCapsule) {
             icons.background = null
         }
@@ -202,11 +209,17 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
 }
 
 private fun hideStockBattery(root: View, hide: Boolean) {
+    val id = root.resources.getIdentifier("battery_composable_view", "id", root.context.packageName)
+    if (id != 0) root.findViewById<View>(id)?.let { it.visibility = if (hide) View.GONE else View.VISIBLE }
+    hideStockBatteryViews(root, hide)
+}
+
+private fun hideStockBatteryViews(root: View, hide: Boolean) {
     if (root is BloomBatteryView || root is MoodCookieView) return
     val n = root.javaClass.name
     if (n.contains("BatteryMeterView") || n.endsWith("BatteryView")) {
         root.visibility = if (hide) View.GONE else View.VISIBLE
         return
     }
-    if (root is android.view.ViewGroup) for (i in 0 until root.childCount) hideStockBattery(root.getChildAt(i), hide)
+    if (root is android.view.ViewGroup) for (i in 0 until root.childCount) hideStockBatteryViews(root.getChildAt(i), hide)
 }
