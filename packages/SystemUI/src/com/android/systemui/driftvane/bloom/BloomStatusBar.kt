@@ -42,6 +42,7 @@ const val SB_STYLE = "bitdroid_sb_style"
 const val SB_COLOR = "bitdroid_sb_color"
 const val SB_SHAPE = "bitdroid_sb_shape"
 const val SB_MOOD = "bitdroid_sb_mood"
+const val SB_BATTERY = "bitdroid_sb_battery"
 
 private val clocks = mutableListOf<WeakReference<TextView>>()
 private val lastDark = HashMap<Int, Float>()
@@ -130,7 +131,7 @@ private fun observe(c: Context) {
             clocks.forEach { r -> r.get()?.let { applyBloomStatusBar(it, lastDark[System.identityHashCode(it)] ?: 0f) } }
         }
     }
-    for (k in listOf(SB_STYLE, SB_COLOR, SB_SHAPE, SB_MOOD))
+    for (k in listOf(SB_STYLE, SB_COLOR, SB_SHAPE, SB_MOOD, SB_BATTERY))
         c.contentResolver.registerContentObserver(Settings.System.getUriFor(k), false, o)
 }
 
@@ -151,7 +152,23 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
     bar.findViewById<View>(c.resources.getIdentifier("bitdroid_mood_cookie", "id", c.packageName))
         ?.visibility = if (sys(c, SB_MOOD, 1) == 1) View.VISIBLE else View.GONE
 
-    val icons = bar.findViewById<View>(c.resources.getIdentifier("system_icons", "id", c.packageName))
+    // bitDroid's own battery replaces the stock one (switchable)
+    val ownBattery = sys(c, SB_BATTERY, 1) == 1
+    (bar.findViewById<View>(c.resources.getIdentifier("bitdroid_bloom_battery", "id", c.packageName))
+        as? BloomBatteryView)?.let { bb ->
+        bb.visibility = if (ownBattery) View.VISIBLE else View.GONE
+        bb.fg = if (darkIntensity < 0.5f) 0xFFFFFFFF.toInt() else 0xFF1D1B20.toInt()
+    }
+    hideStockBattery(bar, ownBattery)
+
+    val sysIcons = bar.findViewById<View>(c.resources.getIdentifier("system_icons", "id", c.packageName))
+    // with the clock on the right it lives inside the icon group: then only the status icons get
+    // the capsule, so the clock cookie never sits inside another capsule
+    var inside = false
+    var p = clock.parent
+    while (p is View) { if (p === sysIcons) { inside = true; break }; p = p.parent }
+    if (inside && sysIcons?.background is BloomCapsule) sysIcons.background = null
+    val icons = if (inside) bar.findViewById<View>(c.resources.getIdentifier("statusIcons", "id", c.packageName)) else sysIcons
     if (style == 0) {
         if (clock.background is BloomCapsule) {
             clock.background = null
@@ -182,4 +199,14 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
             icons.background = null
         }
     }
+}
+
+private fun hideStockBattery(root: View, hide: Boolean) {
+    if (root is BloomBatteryView || root is MoodCookieView) return
+    val n = root.javaClass.name
+    if (n.contains("BatteryMeterView") || n.endsWith("BatteryView")) {
+        root.visibility = if (hide) View.GONE else View.VISIBLE
+        return
+    }
+    if (root is android.view.ViewGroup) for (i in 0 until root.childCount) hideStockBattery(root.getChildAt(i), hide)
 }
