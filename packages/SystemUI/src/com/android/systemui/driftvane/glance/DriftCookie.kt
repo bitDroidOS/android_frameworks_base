@@ -89,7 +89,7 @@ internal const val GLANCE_DARK_SETTING = "bitdroid_glance_dark"
 @Composable
 internal fun rememberGlanceDark(): Boolean {
     val context = LocalContext.current
-    fun read() = android.provider.Settings.Secure.getInt(context.contentResolver, GLANCE_DARK_SETTING, 1) == 1
+    fun read() = android.provider.Settings.Secure.getInt(context.contentResolver, GLANCE_DARK_SETTING, 0) == 1
     var dark by remember { androidx.compose.runtime.mutableStateOf(read()) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
