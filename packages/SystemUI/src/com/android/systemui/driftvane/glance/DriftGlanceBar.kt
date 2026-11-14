@@ -142,8 +142,10 @@ private fun GlanceBarPill(
     val appIcon = rememberArt(media.appIcon)
     Row(
         Modifier
-            .padding(end = 6.dp)
-            .height(26.dp)
+            // bitDroid: a clear gap after the Bloom clock cookie, and the same 24dp height so the
+            // two read as a matched pair of chips rather than shapes bumping into each other
+            .padding(start = 6.dp, end = 6.dp)
+            .height(24.dp)
             .onGloballyPositioned { val b = it.boundsInWindow(); centerX = b.center.x }
             .graphicsLayer {
                 scaleX = bump.value * squish
