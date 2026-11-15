@@ -76,7 +76,7 @@ object BitChargeWave {
     private fun Wave(level: Int, msToFull: Long, onDone: () -> Unit) {
         val context = LocalContext.current
         val isFull = level >= 100
-        val top = if (isFull) sysColor(context, android.R.color.system_accent1_200, 0xFFD0BCFF) else Color(0xFF7BE0A8)
+        val top = if (isFull) sysColor(context, android.R.color.system_accent1_200, 0xFFD0BCFF) else sysColor(context, android.R.color.system_accent1_300, 0xFFB69DF8)
         val bottom = if (isFull) sysColor(context, android.R.color.system_accent1_600, 0xFF6750A4) else Color(0xFF19A7A0)
         val rise = remember { Animatable(0f) }
         val fade = remember { Animatable(0f) }
@@ -119,6 +119,22 @@ object BitChargeWave {
                     val by = size.height - (size.height - surface) * t
                     if (by > surface + amp) drawCircle(Color.White.copy(alpha = 0.25f * (1f - t)), size.width * 0.012f, Offset(bx, by))
                 }
+                // bitDroid Bloom: a turning scalloped cookie blooms behind the percentage
+                val bloomR = size.width * 0.34f * (0.6f + 0.4f * textIn.value.coerceIn(0f, 1f))
+                val c0 = Offset(size.width / 2f, size.height / 2f)
+                fun cookie(rad: Float, lobes: Int, turn: Float): Path = Path().apply {
+                    val steps = lobes * 20
+                    for (k in 0..steps) {
+                        val tt = k.toFloat() / steps * 2f * Math.PI.toFloat()
+                        val rr = rad * (1f + 0.08f * kotlin.math.cos(lobes * tt)) / 1.08f
+                        val px = c0.x + rr * kotlin.math.cos(tt + turn)
+                        val py = c0.y + rr * sin(tt + turn)
+                        if (k == 0) moveTo(px, py) else lineTo(px, py)
+                    }
+                    close()
+                }
+                drawPath(cookie(bloomR * 1.12f, 12, -phase * 0.25f), color = top.copy(alpha = 0.28f * textIn.value.coerceIn(0f, 1f)))
+                drawPath(cookie(bloomR, 9, phase * 0.4f), color = top.copy(alpha = 0.55f * textIn.value.coerceIn(0f, 1f)))
             }
             Column(
                 Modifier.align(Alignment.Center).graphicsLayer {
