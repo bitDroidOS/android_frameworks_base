@@ -105,14 +105,37 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
     private val bloomPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val bloomPath = android.graphics.Path()
 
+    // Settings › bitDroid enhancements › Lock screen clock: shape, spin speed, color
+    private var bloomShape = 0
+    private var bloomSpeed = 1
+    private var bloomColor = 0
+    private var bloomRead = 0L
+
+    private fun readBloomPrefs() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - bloomRead < 1500L) return
+        bloomRead = now
+        val cr = context.contentResolver
+        fun g(k: String, d: Int) = runCatching { android.provider.Settings.System.getInt(cr, k, d) }.getOrDefault(d)
+        bloomShape = g("bitdroid_clock_shape", 0)
+        bloomSpeed = g("bitdroid_clock_speed", 1)
+        bloomColor = g("bitdroid_clock_color", 0)
+    }
+
     private fun drawBloomCookie(canvas: Canvas) {
         if (bloomDozing || width == 0 || height == 0) return
+        readBloomPrefs()
+        if (bloomShape == 4) { postInvalidateDelayed(1500L); return }
         val r = minOf(width, height) / 2f
         val cx = width / 2f
         val cy = height / 2f
-        val lobes = 12
-        val depth = 0.075f
-        val turn = (android.os.SystemClock.uptimeMillis() % 40000L) / 40000f * 2f * Math.PI.toFloat()
+        // 0 cookie, 1 clover, 2 flower, 3 gear-ish sunburst
+        val lobes = when (bloomShape) { 1 -> 4; 2 -> 6; 3 -> 18; else -> 12 }
+        val depth = when (bloomShape) { 1 -> 0.24f; 2 -> 0.16f; 3 -> 0.05f; else -> 0.075f }
+        val period = when (bloomSpeed) { 0 -> 90000L; 2 -> 12000L; 3 -> 0L; else -> 40000L }
+        val turn = if (period == 0L) 0f
+            else (android.os.SystemClock.uptimeMillis() % period) / period.toFloat() * 2f * Math.PI.toFloat() *
+                (if (bloomSpeed == 2) -1f else 1f)
         bloomPath.reset()
         val steps = lobes * 20
         for (i in 0..steps) {
@@ -123,10 +146,18 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
             if (i == 0) bloomPath.moveTo(x, y) else bloomPath.lineTo(x, y)
         }
         bloomPath.close()
-        val c = runCatching { context.getColor(android.R.color.system_accent1_600) }.getOrDefault(0xFF7F67BE.toInt())
+        val cid = when (bloomColor) {
+            1 -> android.R.color.system_accent2_600
+            2 -> android.R.color.system_accent3_600
+            3 -> android.R.color.system_neutral1_700
+            else -> android.R.color.system_accent1_600
+        }
+        val c = runCatching { context.getColor(cid) }.getOrDefault(0xFF7F67BE.toInt())
         bloomPaint.color = (c and 0x00FFFFFF) or 0x8C000000.toInt()
         canvas.drawPath(bloomPath, bloomPaint)
-        if (isAttachedToWindow && isShown) postInvalidateOnAnimation()
+        if (isAttachedToWindow && isShown) {
+            if (period == 0L) postInvalidateDelayed(1500L) else postInvalidateOnAnimation()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
