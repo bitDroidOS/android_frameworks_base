@@ -125,6 +125,11 @@ public class NumPadKey extends ViewGroup implements NumPadAnimationListener, Num
         updateText();
 
         Drawable background = getBackground();
+        // bitDroid: cookie-shaped keys
+        if (background instanceof GradientDrawable && !(background instanceof BloomKeyDrawable)) {
+            background = new BloomKeyDrawable((GradientDrawable) background.mutate());
+            setBackground(background);
+        }
         if (background instanceof GradientDrawable) {
             mAnimator = new NumPadAnimator(context, background.mutate(),
                     R.style.NumPadKey, mDigitText, null, this);
