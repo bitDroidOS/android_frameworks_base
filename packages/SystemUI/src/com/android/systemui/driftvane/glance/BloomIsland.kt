@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.Straight
 import androidx.compose.material.icons.automirrored.filled.TurnLeft
 import androidx.compose.material.icons.automirrored.filled.TurnRight
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.layout.onSizeChanged
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 import kotlinx.coroutines.delay
@@ -86,6 +87,14 @@ import kotlinx.coroutines.delay
  * spring. Tap: music opens the mini player; anything else opens its app. Hold: opens the app.
  * Settings › bitDroid enhancements › Bloom Island (Secure "bitdroid_island", on by default).
  */
+/** Space the island may use (set by the status bar) and the width it uses (read by the status bar). */
+object BloomIslandSpace {
+    /** Widest the island may be while staying centered and leaving the clock, Wi-Fi, cell and battery visible. */
+    val maxWidthPx = kotlinx.coroutines.flow.MutableStateFlow(Int.MAX_VALUE)
+    /** What the island (with its bubble) currently takes, 0 when hidden. */
+    val widthPx = kotlinx.coroutines.flow.MutableStateFlow(0)
+}
+
 @Composable
 fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
     val repo = DriftGlanceRepository.instance
@@ -95,12 +104,14 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
     val lives = ui.events.filter {
         it is IslandEvent.Call || it is IslandEvent.Timer || it is IslandEvent.Stopwatch ||
             it is IslandEvent.Alarm || it is IslandEvent.PromotedOngoing ||
-            it is IslandEvent.Charging || it is IslandEvent.AudioRecording
+            (it is IslandEvent.Charging && !isOnKeyguard) || it is IslandEvent.AudioRecording
     }
     val media = glanceMedia?.takeIf { it.track.isNotBlank() && !isOnKeyguard }
     val all = if (!on) emptyList() else (lives + listOfNotNull(media)).distinctBy { keyOf(it) }
     val event: IslandEvent? = all.getOrNull(0)
     val second: IslandEvent? = all.getOrNull(1)
+    val maxPx by BloomIslandSpace.maxWidthPx.collectAsStateWithLifecycle()
+    LaunchedEffect(event == null) { if (event == null) BloomIslandSpace.widthPx.value = 0 }
     // the camera hole: leave a gap for it in the middle of the island
     val view = LocalView.current
     val gap = remember(view) {
@@ -117,12 +128,22 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
         val shown = remember { mutableStateHolder<IslandEvent?>(null) }
         if (event != null) shown.value = event
         val e = shown.value ?: return@AnimatedVisibility
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        // each side of the camera gets the same width: as wide as the content wants, but never
+        // more than the status bar can give on both sides
+        val bubbleDp = if (second != null) 36.dp else 0.dp
+        val sideMax = with(density) {
+            if (maxPx == Int.MAX_VALUE) 160.dp else maxOf((maxPx.toDp() - gap) / 2 - bubbleDp - 8.dp, 22.dp)
+        }
+        Row(
+            Modifier.onSizeChanged { BloomIslandSpace.widthPx.value = it.width },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             // keep the main island centered on the camera: balance the bubble with a spacer
             AnimatedVisibility(second != null, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f)), exit = fadeOut() + scaleOut()) {
                 Spacer(Modifier.width(36.dp))
             }
-            IslandBody(e, gap, repo)
+            IslandBody(e, gap, repo, sideMax)
             // a second live activity floats beside the island as a little black bubble
             AnimatedVisibility(second != null, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f), initialScale = 0.2f), exit = fadeOut() + scaleOut(targetScale = 0.2f)) {
                 val holder = remember { mutableStateHolder<IslandEvent?>(null) }
@@ -138,7 +159,7 @@ private fun <T> mutableStateHolder(v: T) = Holder(v)
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: DriftGlanceRepository?) {
+private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: DriftGlanceRepository?, sideMax: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var centerX by remember { mutableFloatStateOf(0f) }
@@ -181,12 +202,23 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
                 Modifier.padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.widthIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Left(ev, tones) }
+                val side = minOf(wantedSide(ev), sideMax)
+                Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) { Left(ev, tones) }
                 Spacer(Modifier.width(gap))
-                Box(Modifier.widthIn(min = 40.dp, max = 120.dp), contentAlignment = Alignment.CenterEnd) { Right(ev, tones) }
+                Box(Modifier.width(side), contentAlignment = Alignment.CenterEnd) { Right(ev, tones) }
             }
         }
     }
+}
+
+/** How wide each side of the island would like to be for this activity. */
+private fun wantedSide(e: IslandEvent): androidx.compose.ui.unit.Dp = when (e) {
+    is IslandEvent.Media -> 52.dp
+    is IslandEvent.Charging -> 64.dp
+    is IslandEvent.Call, is IslandEvent.Timer, is IslandEvent.Stopwatch -> 76.dp
+    is IslandEvent.Alarm, is IslandEvent.AudioRecording -> 70.dp
+    is IslandEvent.PromotedOngoing -> if (isNav(e)) 84.dp else 150.dp
+    else -> 60.dp
 }
 
 private fun keyOf(e: IslandEvent): String = when (e) {
@@ -215,7 +247,7 @@ private fun Left(e: IslandEvent, tones: CookieTones) {
         is IslandEvent.Timer -> Glyph(Icons.Filled.Timer, Color(0xFFFFB547))
         is IslandEvent.Stopwatch -> Glyph(Icons.Filled.Timer, Color(0xFF8AB4F8))
         is IslandEvent.Alarm -> Glyph(Icons.Filled.Alarm, Color(0xFFFFB547))
-        is IslandEvent.Charging -> Glyph(Icons.Filled.BatteryChargingFull, Color(0xFF6DD58C))
+        is IslandEvent.Charging -> IslandBattery(e.level)
         is IslandEvent.AudioRecording -> Glyph(Icons.Filled.Mic, Color(0xFFFF6B6B))
         is IslandEvent.PromotedOngoing -> if (isNav(e)) Glyph(turnIcon(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
         else -> {}
@@ -338,4 +370,24 @@ private fun artColor(img: ImageBitmap?): Color? = remember(img) {
         hsv[2] = hsv[2].coerceAtLeast(0.85f)
         Color(android.graphics.Color.HSVToColor(hsv))
     }.getOrNull()
+}
+
+/** The iOS-style charging battery: a rounded outline that fills up to the level in green. */
+@Composable
+private fun IslandBattery(level: Int) {
+    val fill by androidx.compose.animation.core.animateFloatAsState(
+        level.coerceIn(0, 100) / 100f, tween(900), label = "fill")
+    androidx.compose.foundation.Canvas(Modifier.width(30.dp).height(15.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val bodyW = size.width - 3.dp.toPx()
+        val r = 4.dp.toPx()
+        drawRoundRect(Color.White.copy(alpha = 0.45f), size = androidx.compose.ui.geometry.Size(bodyW, size.height),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        drawRoundRect(Color.White.copy(alpha = 0.45f), topLeft = androidx.compose.ui.geometry.Offset(bodyW + 0.8.dp.toPx(), size.height * 0.32f),
+            size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height * 0.36f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()))
+        val inset = stroke + 1.dp.toPx()
+        drawRoundRect(Color(0xFF34C759), topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+            size = androidx.compose.ui.geometry.Size((bodyW - inset * 2) * fill, size.height - inset * 2),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r - inset / 2))
+    }
 }

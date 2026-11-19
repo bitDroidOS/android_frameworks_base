@@ -169,6 +169,12 @@ constructor(
     private var lastLevel: Int = -1
 
     fun startRipple() {
+        // bitDroid: with Bloom Island on, plugging in shows on the island (and on the lock screen's
+        // glance stack) instead of a full-screen animation
+        val islandOn = try {
+            android.provider.Settings.Secure.getInt(context.contentResolver, "bitdroid_island", 1) == 1
+        } catch (e: Exception) { true }
+        if (islandOn) return
         if (com.android.systemui.driftvane.BitChargeWave.isEnabled(context)) {
             com.android.systemui.driftvane.BitChargeWave.show(context, lastLevel)
             return
