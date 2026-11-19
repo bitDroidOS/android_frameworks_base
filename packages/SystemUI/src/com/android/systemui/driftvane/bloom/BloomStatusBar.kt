@@ -142,6 +142,7 @@ private fun observe(c: Context) {
 fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
     val c = clock.context
     observe(c)
+    startBloomHaptics(c)
     if (clocks.none { it.get() === clock }) clocks.add(WeakReference(clock))
     lastDark[System.identityHashCode(clock)] = darkIntensity
     val dp = c.resources.displayMetrics.density

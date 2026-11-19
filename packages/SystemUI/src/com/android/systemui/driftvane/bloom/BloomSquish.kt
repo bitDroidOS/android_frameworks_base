@@ -43,9 +43,10 @@ fun Modifier.bloomSquish(): Modifier = composed {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 pressed = true
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                waitForUpOrCancellation(PointerEventPass.Initial)
+                bloomPressHaptic(view.context)
+                val up = waitForUpOrCancellation(PointerEventPass.Initial)
                 pressed = false
+                if (up != null) bloomPopHaptic(view.context)
             }
         }
 }
@@ -56,13 +57,15 @@ fun attachBloomSquish(v: View) {
     v.setOnTouchListener { view, e ->
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                bloomPressHaptic(view.context)
                 view.animate().scaleX(0.92f).scaleY(0.86f).setDuration(110)
                     .setInterpolator(DecelerateInterpolator()).start()
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (e.actionMasked == MotionEvent.ACTION_UP) bloomPopHaptic(view.context)
                 view.animate().scaleX(1f).scaleY(1f).setDuration(460)
                     .setInterpolator(OvershootInterpolator(3.2f)).start()
+            }
         }
         false
     }
