@@ -70,6 +70,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.filled.UTurnLeft
+import androidx.compose.material.icons.filled.Straight
+import androidx.compose.material.icons.automirrored.filled.TurnLeft
+import androidx.compose.material.icons.automirrored.filled.TurnRight
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 import kotlinx.coroutines.delay
@@ -87,13 +92,15 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
     val on by vm.interactor.settings.islandOn.collectAsStateWithLifecycle()
     val ui by vm.interactor.uiState.collectAsStateWithLifecycle()
     val glanceMedia = repo?.media?.mediaEvent?.collectAsStateWithLifecycle()?.value
-    val live = ui.events.firstOrNull {
+    val lives = ui.events.filter {
         it is IslandEvent.Call || it is IslandEvent.Timer || it is IslandEvent.Stopwatch ||
             it is IslandEvent.Alarm || it is IslandEvent.PromotedOngoing ||
             it is IslandEvent.Charging || it is IslandEvent.AudioRecording
     }
     val media = glanceMedia?.takeIf { it.track.isNotBlank() && !isOnKeyguard }
-    val event: IslandEvent? = if (!on) null else live ?: media
+    val all = if (!on) emptyList() else (lives + listOfNotNull(media)).distinctBy { keyOf(it) }
+    val event: IslandEvent? = all.getOrNull(0)
+    val second: IslandEvent? = all.getOrNull(1)
     // the camera hole: leave a gap for it in the middle of the island
     val view = LocalView.current
     val gap = remember(view) {
@@ -110,7 +117,19 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
         val shown = remember { mutableStateHolder<IslandEvent?>(null) }
         if (event != null) shown.value = event
         val e = shown.value ?: return@AnimatedVisibility
-        IslandBody(e, gap, repo)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // keep the main island centered on the camera: balance the bubble with a spacer
+            AnimatedVisibility(second != null, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f)), exit = fadeOut() + scaleOut()) {
+                Spacer(Modifier.width(36.dp))
+            }
+            IslandBody(e, gap, repo)
+            // a second live activity floats beside the island as a little black bubble
+            AnimatedVisibility(second != null, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f), initialScale = 0.2f), exit = fadeOut() + scaleOut(targetScale = 0.2f)) {
+                val holder = remember { mutableStateHolder<IslandEvent?>(null) }
+                if (second != null) holder.value = second
+                holder.value?.let { Bubble(it, repo) }
+            }
+        }
     }
 }
 
@@ -198,15 +217,56 @@ private fun Left(e: IslandEvent, tones: CookieTones) {
         is IslandEvent.Alarm -> Glyph(Icons.Filled.Alarm, Color(0xFFFFB547))
         is IslandEvent.Charging -> Glyph(Icons.Filled.BatteryChargingFull, Color(0xFF6DD58C))
         is IslandEvent.AudioRecording -> Glyph(Icons.Filled.Mic, Color(0xFFFF6B6B))
-        is IslandEvent.PromotedOngoing -> AppIcon(e.appIcon)
+        is IslandEvent.PromotedOngoing -> if (isNav(e)) Glyph(turnIcon(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
         else -> {}
+    }
+}
+
+private fun navText(e: IslandEvent.PromotedOngoing) = "${e.title} ${e.text} ${e.shortText}"
+
+private fun isNav(e: IslandEvent.PromotedOngoing): Boolean =
+    e.sbn.notification.category == android.app.Notification.CATEGORY_NAVIGATION ||
+        e.sbn.packageName.contains("maps", ignoreCase = true) ||
+        Regex("\\b(turn|exit|continue|head|merge|keep)\\b", RegexOption.IGNORE_CASE).containsMatchIn(navText(e))
+
+private fun turnIcon(e: IslandEvent.PromotedOngoing): ImageVector {
+    val t = navText(e).lowercase()
+    return when {
+        "u-turn" in t || "u turn" in t -> Icons.Filled.UTurnLeft
+        "left" in t -> Icons.AutoMirrored.Filled.TurnLeft
+        "right" in t -> Icons.AutoMirrored.Filled.TurnRight
+        else -> Icons.Filled.Straight
+    }
+}
+
+private fun navDistance(e: IslandEvent.PromotedOngoing): String? =
+    Regex("(\\d+(?:[.,]\\d+)?\\s?(?:ft|mi|m|km|yd))", RegexOption.IGNORE_CASE).find(navText(e))?.value
+
+/** The detached bubble for a second live activity. */
+@Composable
+private fun Bubble(e: IslandEvent, repo: DriftGlanceRepository?) {
+    val context = LocalContext.current
+    val tones = cookieTones()
+    Box(
+        Modifier.padding(start = 6.dp).size(30.dp).clip(CircleShape).background(Color.Black)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null,
+                onClick = { if (e is IslandEvent.Media) repo?.let { DriftGlanceBarPanel.toggle(context, it, 0f) } else open(context, e) },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (e) {
+            is IslandEvent.Media -> CookieArt(rememberArt(e.albumArt), 22.dp, e.isPlaying, tones)
+            is IslandEvent.PromotedOngoing -> if (isNav(e)) Glyph(turnIcon(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
+            else -> Box(Modifier.size(20.dp)) { Left(e, tones) }
+        }
     }
 }
 
 @Composable
 private fun Right(e: IslandEvent, tones: CookieTones) {
     when (e) {
-        is IslandEvent.Media -> EqBars(e.isPlaying, tones.primary)
+        is IslandEvent.Media -> EqBars(e.isPlaying, artColor(rememberArt(e.albumArt)) ?: tones.primary)
         is IslandEvent.Call -> Label(ticking { now -> fmtClock(now - e.callStartTimeMs) }, Color(0xFF6DD58C))
         is IslandEvent.Timer -> Label(
             if (e.isPaused) "Paused" else ticking { now -> fmtClock((e.endTimeMs - now).coerceAtLeast(0)) },
@@ -215,8 +275,8 @@ private fun Right(e: IslandEvent, tones: CookieTones) {
         is IslandEvent.Alarm -> Label(e.label.ifBlank { "Alarm" }, Color(0xFFFFB547))
         is IslandEvent.Charging -> Label("${e.level}%", Color(0xFF6DD58C))
         is IslandEvent.AudioRecording -> Label("Rec", Color(0xFFFF6B6B))
-        is IslandEvent.PromotedOngoing -> Label(
-            e.shortText.ifBlank { e.title.ifBlank { e.text } }.ifBlank { e.appName }, Color.White)
+        is IslandEvent.PromotedOngoing -> if (isNav(e)) Label(navDistance(e) ?: e.shortText.ifBlank { e.title }, Color(0xFF34C759))
+            else Label(e.shortText.ifBlank { e.title.ifBlank { e.text } }.ifBlank { e.appName }, Color.White)
         else -> {}
     }
 }
@@ -264,4 +324,18 @@ private fun EqBars(playing: Boolean, color: Color) {
                 .clip(RoundedCornerShape(2.dp)).background(color))
         }
     }
+}
+
+/** The album art's main color, brightened so it glows on black (the iOS waveform look). */
+@Composable
+private fun artColor(img: ImageBitmap?): Color? = remember(img) {
+    img ?: return@remember null
+    runCatching {
+        val b = android.graphics.Bitmap.createScaledBitmap(img.asAndroidBitmap(), 1, 1, true)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(b.getPixel(0, 0), hsv)
+        hsv[1] = (hsv[1] * 1.2f).coerceAtMost(1f)
+        hsv[2] = hsv[2].coerceAtLeast(0.85f)
+        Color(android.graphics.Color.HSVToColor(hsv))
+    }.getOrNull()
 }
