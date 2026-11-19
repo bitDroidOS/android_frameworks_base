@@ -140,6 +140,12 @@ public class NotificationListener extends NotificationListenerWithPlugins implem
     public void onNotificationPosted(final StatusBarNotification sbn,
             final RankingMap rankingMap) {
         if (DEBUG) Log.d(TAG, "onNotificationPosted: " + sbn);
+        // bitDroid Edge Bloom: the screen edges glow when something new arrives
+        try {
+            com.android.systemui.driftvane.bloom.EdgeBloom.edgeBloomOnPosted(mContext, sbn);
+        } catch (Throwable t) {
+            Log.w(TAG, "edge bloom", t);
+        }
         String key = sbn.getKey();
         if (!isKeyInRankingMap(key, rankingMap)) {
             Log.wtf(TAG, "Got bad rankingMap in onNotificationPosted for "

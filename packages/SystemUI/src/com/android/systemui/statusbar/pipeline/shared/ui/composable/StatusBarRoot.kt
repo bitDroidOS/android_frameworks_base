@@ -531,7 +531,9 @@ private fun addStartSideComposable(
                 androidx.compose.foundation.layout.Row(
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
-                com.android.systemui.driftvane.glance.DriftGlanceBar(
+                // bitDroid: with Bloom Island on, the island at the camera replaces the glance pill
+                val islandOn by axDynamicBarChipViewModel.interactor.settings.islandOn.collectAsState()
+                if (!islandOn) com.android.systemui.driftvane.glance.DriftGlanceBar(
                     isOnKeyguard = sbOnKeyguard,
                     maxWidth = chipsMaxWidth,
                     // the notification icons share this spot, so fade them out under the pill
@@ -574,6 +576,21 @@ private fun addStartSideComposable(
                 R.id.start_side_notif_and_chip_container
             )
         startSideNotifAndChipsView.addView(composeView, 0)
+    }
+
+    // bitDroid Bloom Island: centered on the camera, in the status bar's centered area
+    phoneStatusBarView.findViewById<LinearLayout>(R.id.centered_area)?.let { center ->
+        val island = ComposeView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+            ).apply { gravity = android.view.Gravity.CENTER }
+            setContent {
+                val kg by axDynamicBarChipViewModel.isOnKeyguard.collectAsState()
+                com.android.systemui.driftvane.glance.BloomIsland(axDynamicBarChipViewModel, kg)
+            }
+        }
+        center.addView(island)
     }
 }
 

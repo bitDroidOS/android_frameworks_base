@@ -73,11 +73,13 @@ constructor(
     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
     axDynamicBarKeyguardChipSection: AxDynamicBarKeyguardChipSection,
     driftGlanceStackSection: DriftGlanceStackSection,
+    bitArtBackdropSection: com.android.systemui.keyguard.ui.view.layout.sections.BitArtBackdropSection,
 ) : KeyguardBlueprint {
     override val id: String = DEFAULT
 
     override val sections =
         listOfNotNull(
+            bitArtBackdropSection, // bitDroid: album art takeover, first so it sits behind everything
             accessibilityActionsSection,
             defaultIndicationAreaSection,
             axDynamicBarKeyguardChipSection,

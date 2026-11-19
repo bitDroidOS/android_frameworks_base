@@ -201,6 +201,10 @@ constructor(
             onKg && !dozing && !dozeAmt && !bouncer && !barExpanded
         }
 
+    /** bitDroid: the lock screen is up and awake (not AOD / bouncer), for the album art takeover. */
+    val lockScreenAwake: StateFlow<Boolean> =
+        onLockScreen.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false)
+
     val canShow: StateFlow<Boolean> =
         combine(enabled, onLockScreen) { on, kg -> on && kg }
             .distinctUntilChanged()

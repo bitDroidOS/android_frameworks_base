@@ -40,6 +40,13 @@ class AxDynamicBarSettings @Inject constructor(
     private val _isEnabled = MutableStateFlow(false)
     @get:JvmName("getIsEnabled") val isEnabled: StateFlow<Boolean> = _isEnabled.asStateFlow()
 
+    // bitDroid Bloom Island: the island at the camera uses this engine too, so the engine runs
+    // when either the dynamic bar or the island is on (Secure "bitdroid_island", on by default)
+    private val _islandOn = MutableStateFlow(true)
+    val islandOn: StateFlow<Boolean> = _islandOn.asStateFlow()
+    private val _engineEnabled = MutableStateFlow(true)
+    val engineEnabled: StateFlow<Boolean> = _engineEnabled.asStateFlow()
+
     private val _isKeyguardEnabled = MutableStateFlow(false)
     val isKeyguardEnabled: StateFlow<Boolean> = _isKeyguardEnabled.asStateFlow()
 
@@ -71,6 +78,12 @@ class AxDynamicBarSettings @Inject constructor(
         refresh()
         secureSettings.registerContentObserverForUserSync(
             KEY_ENABLED,
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        secureSettings.registerContentObserverForUserSync(
+            "bitdroid_island",
             false,
             settingsObserver,
             UserHandle.USER_ALL,
@@ -118,6 +131,8 @@ class AxDynamicBarSettings @Inject constructor(
     private fun refresh() {
         _isEnabled.value =
             secureSettings.getIntForUser(KEY_ENABLED, 0, UserHandle.USER_CURRENT) == 1 // bitDroid: off by default (the glance bar replaces it)
+        _islandOn.value = secureSettings.getIntForUser("bitdroid_island", 1, UserHandle.USER_CURRENT) == 1
+        _engineEnabled.value = _isEnabled.value || _islandOn.value
         _isKeyguardEnabled.value =
             secureSettings.getIntForUser(KEY_KEYGUARD_ENABLED, 0, UserHandle.USER_CURRENT) == 1 // DriftVaneOS: off by default
         _keyguardBatteryChipMode.value =

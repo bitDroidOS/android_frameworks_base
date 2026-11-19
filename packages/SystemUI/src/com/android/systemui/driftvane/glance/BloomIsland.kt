@@ -1,0 +1,267 @@
+/*
+ * SPDX-FileCopyrightText: bitDroid
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.android.systemui.driftvane.glance
+
+import android.app.ActivityOptions
+import android.app.PendingIntent
+import android.graphics.drawable.Drawable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.systemui.axdynamicbar.model.IslandEvent
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
+import kotlinx.coroutines.delay
+
+/**
+ * bitDroid Bloom Island: a black island that wraps the camera, like a dynamic island. It shows
+ * what's going on right now: a call, a running timer or stopwatch, navigation and other live
+ * notifications, an alarm, plugging in, and your music. It morphs between them with a squishy
+ * spring. Tap: music opens the mini player; anything else opens its app. Hold: opens the app.
+ * Settings › bitDroid enhancements › Bloom Island (Secure "bitdroid_island", on by default).
+ */
+@Composable
+fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
+    val repo = DriftGlanceRepository.instance
+    val on by vm.interactor.settings.islandOn.collectAsStateWithLifecycle()
+    val ui by vm.interactor.uiState.collectAsStateWithLifecycle()
+    val glanceMedia = repo?.media?.mediaEvent?.collectAsStateWithLifecycle()?.value
+    val live = ui.events.firstOrNull {
+        it is IslandEvent.Call || it is IslandEvent.Timer || it is IslandEvent.Stopwatch ||
+            it is IslandEvent.Alarm || it is IslandEvent.PromotedOngoing ||
+            it is IslandEvent.Charging || it is IslandEvent.AudioRecording
+    }
+    val media = glanceMedia?.takeIf { it.track.isNotBlank() && !isOnKeyguard }
+    val event: IslandEvent? = if (!on) null else live ?: media
+    // the camera hole: leave a gap for it in the middle of the island
+    val view = LocalView.current
+    val gap = remember(view) {
+        val d = view.resources.displayMetrics.density
+        val cut = view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull { it.top == 0 }
+        ((cut?.width() ?: (30 * d).toInt()) / d + 10f).dp
+    }
+
+    AnimatedVisibility(
+        visible = event != null,
+        enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.5f, stiffness = 420f), initialScale = 0.4f),
+        exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.4f),
+    ) {
+        val shown = remember { mutableStateHolder<IslandEvent?>(null) }
+        if (event != null) shown.value = event
+        val e = shown.value ?: return@AnimatedVisibility
+        IslandBody(e, gap, repo)
+    }
+}
+
+private class Holder<T>(var value: T)
+private fun <T> mutableStateHolder(v: T) = Holder(v)
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: DriftGlanceRepository?) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var centerX by remember { mutableFloatStateOf(0f) }
+    val tones = cookieTones()
+    Box(
+        Modifier
+            .padding(vertical = 3.dp)
+            .height(30.dp)
+            .onGloballyPositioned { centerX = it.boundsInWindow().center.x }
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    when (e) {
+                        is IslandEvent.Media -> repo?.let { DriftGlanceBarPanel.toggle(context, it, centerX) }
+                        else -> open(context, e)
+                    }
+                },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (e is IslandEvent.Media) repo?.openMusic() else open(context, e)
+                },
+            )
+            .animateContentSize(spring(dampingRatio = 0.62f, stiffness = 380f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            e,
+            contentKey = { keyOf(it) },
+            transitionSpec = {
+                (fadeIn(tween(220, 80)) + scaleIn(initialScale = 0.85f)) togetherWith
+                    (fadeOut(tween(120)) + scaleOut(targetScale = 0.85f))
+            },
+            label = "island",
+        ) { ev ->
+            Row(
+                Modifier.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.widthIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Left(ev, tones) }
+                Spacer(Modifier.width(gap))
+                Box(Modifier.widthIn(min = 40.dp, max = 120.dp), contentAlignment = Alignment.CenterEnd) { Right(ev, tones) }
+            }
+        }
+    }
+}
+
+private fun keyOf(e: IslandEvent): String = when (e) {
+    is IslandEvent.Media -> "media"
+    else -> e.id
+}
+
+private fun open(context: android.content.Context, e: IslandEvent) {
+    val pi: PendingIntent? = when (e) {
+        is IslandEvent.Call -> e.sbn.notification.contentIntent
+        is IslandEvent.PromotedOngoing -> e.sbn.notification.contentIntent
+        else -> null
+    }
+    runCatching {
+        val opts = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+        pi?.send(context, 0, null, null, null, null, opts)
+    }
+}
+
+@Composable
+private fun Left(e: IslandEvent, tones: CookieTones) {
+    when (e) {
+        is IslandEvent.Media -> CookieArt(rememberArt(e.albumArt), 22.dp, e.isPlaying, tones)
+        is IslandEvent.Call -> Glyph(Icons.Filled.Call, Color(0xFF6DD58C))
+        is IslandEvent.Timer -> Glyph(Icons.Filled.Timer, Color(0xFFFFB547))
+        is IslandEvent.Stopwatch -> Glyph(Icons.Filled.Timer, Color(0xFF8AB4F8))
+        is IslandEvent.Alarm -> Glyph(Icons.Filled.Alarm, Color(0xFFFFB547))
+        is IslandEvent.Charging -> Glyph(Icons.Filled.BatteryChargingFull, Color(0xFF6DD58C))
+        is IslandEvent.AudioRecording -> Glyph(Icons.Filled.Mic, Color(0xFFFF6B6B))
+        is IslandEvent.PromotedOngoing -> AppIcon(e.appIcon)
+        else -> {}
+    }
+}
+
+@Composable
+private fun Right(e: IslandEvent, tones: CookieTones) {
+    when (e) {
+        is IslandEvent.Media -> EqBars(e.isPlaying, tones.primary)
+        is IslandEvent.Call -> Label(ticking { now -> fmtClock(now - e.callStartTimeMs) }, Color(0xFF6DD58C))
+        is IslandEvent.Timer -> Label(
+            if (e.isPaused) "Paused" else ticking { now -> fmtClock((e.endTimeMs - now).coerceAtLeast(0)) },
+            Color(0xFFFFB547))
+        is IslandEvent.Stopwatch -> Label(ticking { now -> fmtClock(now - e.startTimeMs) }, Color(0xFF8AB4F8))
+        is IslandEvent.Alarm -> Label(e.label.ifBlank { "Alarm" }, Color(0xFFFFB547))
+        is IslandEvent.Charging -> Label("${e.level}%", Color(0xFF6DD58C))
+        is IslandEvent.AudioRecording -> Label("Rec", Color(0xFFFF6B6B))
+        is IslandEvent.PromotedOngoing -> Label(
+            e.shortText.ifBlank { e.title.ifBlank { e.text } }.ifBlank { e.appName }, Color.White)
+        else -> {}
+    }
+}
+
+/** Re-reads [value] every second so clocks and countdowns tick. */
+@Composable
+private fun ticking(value: (Long) -> String): String {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    return value(now)
+}
+
+private fun fmtClock(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
+@Composable
+private fun Glyph(icon: ImageVector, tint: Color) =
+    Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+
+@Composable
+private fun Label(text: String, color: Color) =
+    Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun AppIcon(d: Drawable?) {
+    val img: ImageBitmap? = rememberArt(d)
+    if (img != null) Image(img, null, Modifier.size(20.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+    else Box(Modifier.size(18.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f)))
+}
+
+/** Three little bars that bounce while music plays. */
+@Composable
+private fun EqBars(playing: Boolean, color: Color) {
+    val tr = rememberInfiniteTransition(label = "eq")
+    Row(Modifier.height(16.dp), verticalAlignment = Alignment.Bottom) {
+        listOf(420, 560, 360, 500).forEachIndexed { i, ms ->
+            val h by tr.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing), RepeatMode.Reverse), label = "b$i")
+            Box(Modifier.padding(horizontal = 1.dp).width(3.dp).height((16 * (if (playing) h else 0.25f)).dp)
+                .clip(RoundedCornerShape(2.dp)).background(color))
+        }
+    }
+}

@@ -227,7 +227,7 @@ constructor(
         }
 
         applicationScope.launch {
-            settings.isEnabled.collect { enabled ->
+            settings.engineEnabled.collect { enabled ->
                 if (enabled) repository.startListening()
                 else {
                     repository.stopListening()
@@ -254,7 +254,7 @@ constructor(
             ) { raw, _, kg ->
                 raw.filter { settings.isEventEnabled(it) } to kg
             }.collect { (rawEvents, onKeyguard) ->
-                if (!settings.isEnabled.value) return@collect
+                if (!settings.engineEnabled.value) return@collect
                 dismissedEventIds.removeAll { id -> rawEvents.none { it.id == id } }
                 val events = rawEvents.filter { e ->
                     e.id !in dismissedEventIds &&
