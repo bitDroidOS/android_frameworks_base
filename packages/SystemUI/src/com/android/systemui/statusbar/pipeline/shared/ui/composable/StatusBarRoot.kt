@@ -865,13 +865,15 @@ private fun dispatchAndConsume(event: PointerEvent, legacyView: View) {
  * camera to the island's width, so notification icons step aside while it's showing.
  */
 private fun bloomIslandMakeRoom(bar: android.view.View) {
+    // The island never pushes the status bar around any more: it stays inside the free space
+    // between the clock and the right-side icons, the same amount on both sides of the camera.
+    // (Resizing the cutout spacer used to hide the clock, which let the island grow over it.)
     val space = com.android.systemui.driftvane.glance.BloomIslandSpace
     val clock = bar.findViewById<android.view.View>(R.id.clock)
     val endContent = bar.findViewById<android.view.View>(R.id.status_bar_end_side_content)
-    val cutout = bar.findViewById<android.view.View>(R.id.cutout_space_view) ?: return
-    val margin = (6 * bar.resources.displayMetrics.density).toInt()
-    var base = -1
-    var lastSet = -1
+    val margin = (8 * bar.resources.displayMetrics.density).toInt()
+    var clockRight = -1f
+    var endWidth = 0
     val loc = IntArray(2)
     val barLoc = IntArray(2)
 
@@ -880,30 +882,21 @@ private fun bloomIslandMakeRoom(bar: android.view.View) {
         bar.getLocationInWindow(barLoc)
         val cut = bar.rootWindowInsets?.displayCutout?.boundingRectTop
         val cx = if (cut != null && !cut.isEmpty) cut.exactCenterX() - barLoc[0] else bar.width / 2f
-        val leftEnd = if (clock != null && clock.isShown) {
-            clock.getLocationInWindow(loc); (loc[0] - barLoc[0] + clock.width).toFloat()
-        } else bar.paddingLeft.toFloat()
-        val rightStart = (bar.width - bar.paddingRight - (endContent?.measuredWidth ?: 0)).toFloat()
+        // remember the last real clock edge, so a hidden clock never frees up its space
+        if (clock != null && clock.isShown && clock.width > 0) {
+            clock.getLocationInWindow(loc)
+            clockRight = (loc[0] - barLoc[0] + clock.width).toFloat()
+        }
+        val w = endContent?.width ?: 0
+        if (w > 0) endWidth = maxOf(w, if (space.widthPx.value > 0) endWidth else w)
+        val leftEnd = if (clockRight > 0) clockRight else bar.paddingLeft + 90 * bar.resources.displayMetrics.density
+        val rightStart = (bar.width - bar.paddingRight - endWidth).toFloat()
         val half = minOf(cx - leftEnd, rightStart - cx) - margin
         space.maxWidthPx.value = (2 * half).toInt().coerceAtLeast(0)
     }
 
-    fun applyRoom() {
-        val lp = cutout.layoutParams ?: return
-        if (lp.width != lastSet) base = lp.width // the status bar set its own cutout size
-        val w = space.widthPx.value
-        val want = if (w > 0) maxOf(base, w + 2 * margin) else base
-        if (want >= 0 && lp.width != want) {
-            lp.width = want
-            lastSet = want
-            cutout.layoutParams = lp
-        }
-    }
-
-    bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> measure(); bar.post { applyRoom() } }
+    bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> measure() }
     endContent?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> measure() }
+    clock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> measure() }
     bar.post { measure() }
-    kotlinx.coroutines.MainScope().launch {
-        space.widthPx.collect { applyRoom() }
-    }
 }

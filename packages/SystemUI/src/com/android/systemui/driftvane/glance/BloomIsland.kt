@@ -5,6 +5,8 @@
 
 package com.android.systemui.driftvane.glance
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.positionInWindow
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.graphics.drawable.Drawable
@@ -70,10 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material.icons.filled.UTurnLeft
-import androidx.compose.material.icons.filled.Straight
-import androidx.compose.material.icons.automirrored.filled.TurnLeft
-import androidx.compose.material.icons.automirrored.filled.TurnRight
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import com.android.systemui.axdynamicbar.model.IslandEvent
@@ -88,6 +86,22 @@ import kotlinx.coroutines.delay
  * Settings › bitDroid enhancements › Bloom Island (Secure "bitdroid_island", on by default).
  */
 /** Space the island may use (set by the status bar) and the width it uses (read by the status bar). */
+/** The app on screen right now, so the island can hide the activity that belongs to it. */
+object IslandForeground {
+    val pkg = kotlinx.coroutines.flow.MutableStateFlow("")
+    init {
+        runCatching {
+            com.android.systemui.shared.system.TaskStackChangeListeners.getInstance().registerTaskStackListener(
+                object : com.android.systemui.shared.system.TaskStackChangeListener {
+                    override fun onTaskMovedToFront(taskInfo: android.app.ActivityManager.RunningTaskInfo) {
+                        pkg.value = taskInfo.topActivity?.packageName ?: taskInfo.baseActivity?.packageName ?: ""
+                    }
+                }
+            )
+        }
+    }
+}
+
 object BloomIslandSpace {
     /** Widest the island may be while staying centered and leaving the clock, Wi-Fi, cell and battery visible. */
     val maxWidthPx = kotlinx.coroutines.flow.MutableStateFlow(Int.MAX_VALUE)
@@ -106,7 +120,12 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
             it is IslandEvent.Alarm || it is IslandEvent.PromotedOngoing ||
             (it is IslandEvent.Charging && !isOnKeyguard) || it is IslandEvent.AudioRecording
     }
-    val media = glanceMedia?.takeIf { it.track.isNotBlank() && !isOnKeyguard }
+    // like iOS: no music island while you're inside the app that's playing it; it drops into the
+    // island the moment you leave the app
+    val fg by IslandForeground.pkg.collectAsStateWithLifecycle()
+    val media = glanceMedia?.takeIf {
+        it.track.isNotBlank() && !isOnKeyguard && (it.packageName.isEmpty() || it.packageName != fg)
+    }
     val all = if (!on) emptyList() else (lives + listOfNotNull(media)).distinctBy { keyOf(it) }
     val event: IslandEvent? = all.getOrNull(0)
     val second: IslandEvent? = all.getOrNull(1)
@@ -122,7 +141,8 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
 
     AnimatedVisibility(
         visible = event != null,
-        enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.5f, stiffness = 420f), initialScale = 0.4f),
+        enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.55f, stiffness = 300f), initialScale = 2.2f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
         exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.4f),
     ) {
         val shown = remember { mutableStateHolder<IslandEvent?>(null) }
@@ -133,7 +153,7 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
         // more than the status bar can give on both sides
         val bubbleDp = if (second != null) 36.dp else 0.dp
         val sideMax = with(density) {
-            if (maxPx == Int.MAX_VALUE) 160.dp else maxOf((maxPx.toDp() - gap) / 2 - bubbleDp - 8.dp, 22.dp)
+            if (maxPx == Int.MAX_VALUE) 64.dp else maxOf((maxPx.toDp() - gap) / 2 - bubbleDp - 8.dp, 22.dp)
         }
         Row(
             Modifier.onSizeChanged { BloomIslandSpace.widthPx.value = it.width },
@@ -164,10 +184,25 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
     val haptic = LocalHapticFeedback.current
     var centerX by remember { mutableFloatStateOf(0f) }
     val tones = cookieTones()
+    val view = LocalView.current
+    // Sized from the camera itself and centered on it (the status bar doesn't center it on the
+    // lens), so the black always covers the whole camera with an even, slim border around it.
+    val d = view.resources.displayMetrics.density
+    val cutRect = remember(view) { view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull { it.top == 0 } }
+    val islandH = remember(cutRect) {
+        val camDp = (cutRect?.let { minOf(it.width(), it.height()) } ?: (26 * d).toInt()) / d
+        (camDp + 7f).coerceIn(31f, 37f).dp
+    }
+    var shiftY by remember { mutableFloatStateOf(0f) }
     Box(
         Modifier
-            .padding(vertical = 3.dp)
-            .height(30.dp)
+            .onGloballyPositioned { c ->
+                val cam = cutRect ?: return@onGloballyPositioned
+                val top = c.positionInWindow().y
+                shiftY = cam.exactCenterY() - (top + c.size.height / 2f)
+            }
+            .graphicsLayer { translationY = shiftY }
+            .height(islandH)
             .onGloballyPositioned { centerX = it.boundsInWindow().center.x }
             .clip(RoundedCornerShape(50))
             .background(Color.Black)
@@ -204,7 +239,10 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
             ) {
                 val side = minOf(wantedSide(ev), sideMax)
                 Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) { Left(ev, tones) }
-                Spacer(Modifier.width(gap))
+                Box(Modifier.width(gap), contentAlignment = Alignment.Center) {
+                    // Halo: while charging, a ring fills up around the camera itself
+                    if (ev is IslandEvent.Charging) CameraRing(ev.level / 100f, islandH - 4.dp)
+                }
                 Box(Modifier.width(side), contentAlignment = Alignment.CenterEnd) { Right(ev, tones) }
             }
         }
@@ -217,7 +255,7 @@ private fun wantedSide(e: IslandEvent): androidx.compose.ui.unit.Dp = when (e) {
     is IslandEvent.Charging -> 64.dp
     is IslandEvent.Call, is IslandEvent.Timer, is IslandEvent.Stopwatch -> 76.dp
     is IslandEvent.Alarm, is IslandEvent.AudioRecording -> 70.dp
-    is IslandEvent.PromotedOngoing -> if (isNav(e)) 84.dp else 150.dp
+    is IslandEvent.PromotedOngoing -> if (isNav(e)) 84.dp else if (e.shortText.isNotBlank() && e.progress < 0f) 70.dp else 34.dp
     else -> 60.dp
 }
 
@@ -249,7 +287,7 @@ private fun Left(e: IslandEvent, tones: CookieTones) {
         is IslandEvent.Alarm -> Glyph(Icons.Filled.Alarm, Color(0xFFFFB547))
         is IslandEvent.Charging -> IslandBattery(e.level)
         is IslandEvent.AudioRecording -> Glyph(Icons.Filled.Mic, Color(0xFFFF6B6B))
-        is IslandEvent.PromotedOngoing -> if (isNav(e)) Glyph(turnIcon(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
+        is IslandEvent.PromotedOngoing -> if (isNav(e)) TurnArrow(turnDir(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
         else -> {}
     }
 }
@@ -261,13 +299,40 @@ private fun isNav(e: IslandEvent.PromotedOngoing): Boolean =
         e.sbn.packageName.contains("maps", ignoreCase = true) ||
         Regex("\\b(turn|exit|continue|head|merge|keep)\\b", RegexOption.IGNORE_CASE).containsMatchIn(navText(e))
 
-private fun turnIcon(e: IslandEvent.PromotedOngoing): ImageVector {
+/** Which way the next turn goes: -1 left, 1 right, 0 straight, 2 U-turn. */
+private fun turnDir(e: IslandEvent.PromotedOngoing): Int {
     val t = navText(e).lowercase()
     return when {
-        "u-turn" in t || "u turn" in t -> Icons.Filled.UTurnLeft
-        "left" in t -> Icons.AutoMirrored.Filled.TurnLeft
-        "right" in t -> Icons.AutoMirrored.Filled.TurnRight
-        else -> Icons.Filled.Straight
+        "u-turn" in t || "u turn" in t -> 2
+        "left" in t -> -1
+        "right" in t -> 1
+        else -> 0
+    }
+}
+
+/** A green turn arrow, drawn (no icon pack needed). */
+@Composable
+private fun TurnArrow(dir: Int, color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+        val w = size.width; val h = size.height
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.14f, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val p = androidx.compose.ui.graphics.Path()
+        when (dir) {
+            0 -> { p.moveTo(w * 0.5f, h * 0.92f); p.lineTo(w * 0.5f, h * 0.12f)
+                   p.moveTo(w * 0.22f, h * 0.38f); p.lineTo(w * 0.5f, h * 0.1f); p.lineTo(w * 0.78f, h * 0.38f) }
+            2 -> { p.moveTo(w * 0.7f, h * 0.92f); p.lineTo(w * 0.7f, h * 0.4f)
+                   p.cubicTo(w * 0.7f, h * 0.05f, w * 0.25f, h * 0.05f, w * 0.25f, h * 0.4f); p.lineTo(w * 0.25f, h * 0.7f)
+                   p.moveTo(w * 0.08f, h * 0.55f); p.lineTo(w * 0.25f, h * 0.72f); p.lineTo(w * 0.42f, h * 0.55f) }
+            else -> {
+                val s = dir.toFloat() // 1 right, -1 left
+                val cx = w * 0.5f
+                p.moveTo(cx - s * w * 0.22f, h * 0.92f); p.lineTo(cx - s * w * 0.22f, h * 0.5f)
+                p.quadraticTo(cx - s * w * 0.22f, h * 0.3f, cx, h * 0.3f); p.lineTo(cx + s * w * 0.36f, h * 0.3f)
+                p.moveTo(cx + s * w * 0.14f, h * 0.1f); p.lineTo(cx + s * w * 0.38f, h * 0.3f); p.lineTo(cx + s * w * 0.14f, h * 0.5f)
+            }
+        }
+        drawPath(p, color, style = st)
     }
 }
 
@@ -289,7 +354,7 @@ private fun Bubble(e: IslandEvent, repo: DriftGlanceRepository?) {
     ) {
         when (e) {
             is IslandEvent.Media -> CookieArt(rememberArt(e.albumArt), 22.dp, e.isPlaying, tones)
-            is IslandEvent.PromotedOngoing -> if (isNav(e)) Glyph(turnIcon(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
+            is IslandEvent.PromotedOngoing -> if (isNav(e)) TurnArrow(turnDir(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
             else -> Box(Modifier.size(20.dp)) { Left(e, tones) }
         }
     }
@@ -308,7 +373,9 @@ private fun Right(e: IslandEvent, tones: CookieTones) {
         is IslandEvent.Charging -> Label("${e.level}%", Color(0xFF6DD58C))
         is IslandEvent.AudioRecording -> Label("Rec", Color(0xFFFF6B6B))
         is IslandEvent.PromotedOngoing -> if (isNav(e)) Label(navDistance(e) ?: e.shortText.ifBlank { e.title }, Color(0xFF34C759))
-            else Label(e.shortText.ifBlank { e.title.ifBlank { e.text } }.ifBlank { e.appName }, Color.White)
+            else if (e.progress >= 0f || e.isIndeterminate) ProgressRing(e.progress, e.isIndeterminate)
+            else if (e.shortText.isNotBlank()) Label(e.shortText, Color.White)
+            else ProgressRing(-1f, true)
         else -> {}
     }
 }
@@ -389,5 +456,40 @@ private fun IslandBattery(level: Int) {
         drawRoundRect(Color(0xFF34C759), topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
             size = androidx.compose.ui.geometry.Size((bodyW - inset * 2) * fill, size.height - inset * 2),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(r - inset / 2))
+    }
+}
+
+/** Halo: a ring around the camera that fills with the battery level while charging. */
+@Composable
+private fun CameraRing(level: Float, size: androidx.compose.ui.unit.Dp) {
+    val glow by androidx.compose.animation.core.rememberInfiniteTransition(label = "halo").animateFloat(
+        0.55f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400),
+            androidx.compose.animation.core.RepeatMode.Reverse), label = "glow")
+    val fill by androidx.compose.animation.core.animateFloatAsState(level.coerceIn(0f, 1f),
+        androidx.compose.animation.core.spring(0.8f, 80f), label = "fill")
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val sw = 2.4.dp.toPx()
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val tl = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2)
+        val sz = androidx.compose.ui.geometry.Size(this.size.width - sw, this.size.height - sw)
+        drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, tl, sz, style = st)
+        drawArc(Color(0xFF34C759).copy(alpha = glow), -90f, 360f * fill, false, tl, sz, style = st)
+    }
+}
+
+/** A small progress ring (downloads, installs, uploads); spins when there's no number. */
+@Composable
+private fun ProgressRing(progress: Float, indeterminate: Boolean) {
+    val spin by androidx.compose.animation.core.rememberInfiniteTransition(label = "ring").animateFloat(
+        0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100,
+            easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+    androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+        val sw = 2.6.dp.toPx()
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val sz = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
+        val tl = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2)
+        drawArc(Color.White.copy(alpha = 0.22f), 0f, 360f, false, tl, sz, style = st)
+        if (indeterminate || progress < 0f) drawArc(Color(0xFF0A84FF), spin - 90f, 90f, false, tl, sz, style = st)
+        else drawArc(Color(0xFF0A84FF), -90f, 360f * progress.coerceIn(0f, 1f), false, tl, sz, style = st)
     }
 }

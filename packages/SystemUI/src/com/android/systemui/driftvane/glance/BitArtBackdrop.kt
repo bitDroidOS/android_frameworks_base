@@ -66,8 +66,8 @@ fun BitArtBackdrop(repo: DriftGlanceRepository) {
     val show = on && awake && media?.isPlaying == true && art != null
 
     val tr = rememberInfiniteTransition(label = "art")
-    val zoom by tr.animateFloat(1.15f, 1.3f, infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
-    val drift by tr.animateFloat(-30f, 30f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
+    val zoom by tr.animateFloat(1.04f, 1.10f, infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
+    val drift by tr.animateFloat(-14f, 14f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
 
     AnimatedVisibility(show, enter = fadeIn(tween(700)), exit = fadeOut(tween(500))) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -75,14 +75,15 @@ fun BitArtBackdrop(repo: DriftGlanceRepository) {
                 if (img != null) Image(
                     img, null,
                     Modifier.fillMaxSize()
-                        .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = drift; translationY = -drift * 0.6f }
-                        .blur(42.dp),
+                        .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = drift; translationY = -drift * 0.6f },
                     contentScale = ContentScale.Crop,
+                    // sharp album art (no blur), smoothly scaled up
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 )
             }
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.55f)))
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Transparent, Color.Black.copy(alpha = 0.45f)))
                 )
             )
         }

@@ -396,6 +396,14 @@ constructor(
                     }
                 }
 
+                // turn-by-turn directions: any ongoing navigation notification goes on the island,
+                // even when the maps app doesn't ask for a promoted notification
+                if (sbn.isOngoing && (sbn.notification?.category == Notification.CATEGORY_NAVIGATION ||
+                        NAV_PACKAGES.any { pkg.startsWith(it) } || pkg.contains("bitmaps", ignoreCase = true))) {
+                    if ("promoted_ongoing" !in disabledTypes) handlePromotedOngoing(sbn, extras, pkg)
+                    return
+                }
+
                 if (pkg in SUPPRESSED_PACKAGES) return
 
                 if ("sports" !in disabledTypes) {
@@ -1265,3 +1273,8 @@ constructor(
 }
 
 private fun Bundle.getText(key: String): String? = getCharSequence(key)?.toString()
+
+private val NAV_PACKAGES = listOf(
+    "com.google.android.apps.maps", "com.waze", "com.cashhwocky.bitmaps", "com.bitdroid.maps",
+    "net.osmand", "app.organicmaps", "com.here.app.maps", "com.sygic.aura",
+)

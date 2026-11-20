@@ -602,19 +602,21 @@ private object TileDefaults {
         if (DriftQsStyle.hub) {
             return when (uiState.visualState) {
                 STATE_ACTIVE -> {
-                    val on = bloomTone(android.R.color.system_accent1_100)
-                    val onText = bloomTone(android.R.color.system_accent1_900)
+                    // premium glass: a tile lights up in its own color (Wi-Fi blue, Bluetooth
+                    // indigo, data green, flashlight amber...) as tinted glass, white on top
+                    val on = bitTileTint(uiState.label).copy(alpha = 0.88f)
+                    val onText = Color.White
                     TileColors(
                         background = on,
-                        iconBackground = on,
+                        iconBackground = Color.White.copy(alpha = 0.22f),
                         label = onText,
-                        secondaryLabel = onText.copy(alpha = 0.72f),
+                        secondaryLabel = onText.copy(alpha = 0.8f),
                         icon = onText,
                     )
                 }
                 STATE_INACTIVE -> {
-                    val off = bloomTone(android.R.color.system_accent2_800)
-                    val offText = bloomTone(android.R.color.system_accent2_50)
+                    val off = Color(0x2EFFFFFF) // Liquid Glass: clear glass when off
+                    val offText = Color.White
                     TileColors(
                         background = off,
                         iconBackground = Color.Transparent,
@@ -624,8 +626,8 @@ private object TileDefaults {
                     )
                 }
                 else -> {
-                    val off = bloomTone(android.R.color.system_accent2_800)
-                    val offText = bloomTone(android.R.color.system_accent2_50)
+                    val off = Color(0x2EFFFFFF) // Liquid Glass: clear glass when off
+                    val offText = Color.White
                     TileColors(
                         background = off.copy(alpha = 0.45f),
                         iconBackground = Color.Transparent,
@@ -679,7 +681,7 @@ private object TileDefaults {
     fun tileRadius(uiState: TileUiState): Dp {
         // bitDroid Bloom: tiles morph shape with their state, Material You style: a soft rounded
         // square when off, a full pill (or circle for small tiles) when on
-        if (DriftQsStyle.hub) return if (uiState.visualState == STATE_ACTIVE) 100.dp else 22.dp
+        if (DriftQsStyle.hub) return 24.dp
         // DriftVaneOS: Classic Quick Settings uses one rounded-rectangle shape for every state.
         if (DriftQsStyle.classic) return ActiveTileCornerRadius
         return when (uiState.visualState) {
@@ -727,4 +729,23 @@ private object TileDefaults {
 private fun resources(): Resources {
     LocalConfiguration.current
     return LocalResources.current
+}
+
+/** bitDroid premium glass: each kind of tile glows in its own color when it's on. */
+internal fun bitTileTint(label: String): Color {
+    val l = label.lowercase()
+    return when {
+        "wi-fi" in l || "wifi" in l || "internet" in l -> Color(0xFF0A84FF)
+        "bluetooth" in l -> Color(0xFF5E5CE6)
+        "data" in l || "mobile" in l || "cellular" in l || "hotspot" in l -> Color(0xFF30C35A)
+        "flash" in l || "torch" in l -> Color(0xFFFF9F0A)
+        "disturb" in l || "mode" in l || "focus" in l || "bedtime" in l -> Color(0xFF8E5CF2)
+        "location" in l -> Color(0xFF0A84FF)
+        "battery" in l || "saver" in l -> Color(0xFF30C35A)
+        "airplane" in l || "flight" in l -> Color(0xFFFF9F0A)
+        "dark" in l || "night" in l -> Color(0xFF5E5CE6)
+        "rotat" in l -> Color(0xFF0A84FF)
+        "record" in l || "cast" in l -> Color(0xFFFF453A)
+        else -> Color(0xFF0A84FF)
+    }
 }

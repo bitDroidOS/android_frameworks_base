@@ -238,7 +238,8 @@ private fun MiniPlayer(
                 alpha = e.coerceIn(0f, 1f)
             }
             .clip(RoundedCornerShape(50))
-            .background(ct.container)
+            // solid, so nothing behind it (the clock, a second card) shows through the text
+            .background(ct.container.copy(alpha = 1f))
     ) {
     Row(
         Modifier
@@ -701,7 +702,7 @@ private fun ChargingPill(b: DriftGlanceRepository.Battery, modifier: Modifier = 
         modifier.fillMaxSize()
             .graphicsLayer { val k = 0.8f + 0.2f * pop.value; scaleX = k; scaleY = k; alpha = pop.value.coerceIn(0f, 1f) }
             .clip(RoundedCornerShape(50))
-            .background(ct.container)
+            .background(ct.container.copy(alpha = 1f))
             .padding(start = 6.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

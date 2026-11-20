@@ -70,6 +70,12 @@ import com.android.systemui.driftvane.glance.CookieButtonGroup
 import com.android.systemui.driftvane.glance.CookieWave
 import com.android.systemui.driftvane.glance.cookieTones
 import com.android.systemui.driftvane.glance.liveProgress
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,12 +91,13 @@ private fun hubTones(): HubTones {
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     return remember(conf) {
         fun g(id: Int, fb: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fb) }
+        // Liquid Glass Hub: clear glass panels, bright glass fills
         HubTones(
-            surface = g(android.R.color.system_accent2_800, 0xFF332D41),
-            fillTop = g(android.R.color.system_accent1_100, 0xFFEADDFF),
-            fill = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
-            onFill = g(android.R.color.system_accent1_900, 0xFF21005D),
-            onSurface = g(android.R.color.system_accent2_50, 0xFFF6EDFF),
+            surface = Color(0x2EFFFFFF),
+            fillTop = Color(0xFFFFFFFF),
+            fill = Color(0xE6FFFFFF),
+            onFill = Color(0xFF111114),
+            onSurface = Color.White,
         )
     }
 }
@@ -117,53 +124,64 @@ fun DriftQsHubRow(
 
 @Composable
 private fun HubMediaCard(glance: DriftGlanceRepository, modifier: Modifier) {
-    // bitDroid Bloom: the cookie player card (light Material You surface, cookie album art,
-    // wavy progress and the squishy previous / play / next group)
+    // bitDroid premium glass: frosted card made from the album art, sharp art, white controls
     val media by glance.media.mediaEvent.collectAsState()
     val m = media
-    val ct = cookieTones()
     val art = remember(m?.albumArt) {
         runCatching { m?.albumArt?.toBitmap(320, 320)?.asImageBitmap() }.getOrNull()
     }
-    Column(
+    val shape = RoundedCornerShape(28.dp)
+    Box(
         modifier
-            .clip(RoundedCornerShape(30.dp))
-            .background(ct.container)
-            .clickable(remember { MutableInteractionSource() }, indication = null) { glance.openMusic() }
-            .padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(remember { MutableInteractionSource() }, indication = null) { glance.openMusic() },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CookieArt(art, 48.dp, m?.isPlaying == true, ct)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(m?.track ?: "Nothing playing", color = ct.onContainer, fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (m == null) "Tap to open music" else m.artist,
-                    color = ct.onContainer.copy(alpha = 0.7f), fontSize = 12.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                if (m != null) {
-                    Spacer(Modifier.height(3.dp))
-                    CookieWave(liveProgress(m), m.isPlaying, ct.onContainer, Modifier.fillMaxWidth().height(6.dp))
+        if (art != null) androidx.compose.foundation.Image(
+            art, null,
+            Modifier.fillMaxSize().graphicsLayer { scaleX = 1.6f; scaleY = 1.6f }.blur(30.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (art != null) 0.35f else 0.1f)))
+        Box(Modifier.fillMaxSize().border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.06f))), shape))
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.14f))) {
+                    if (art != null) androidx.compose.foundation.Image(art, null, Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(m?.track ?: "Nothing playing", color = Color.White, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (m == null) "Tap to open music" else m.artist, color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (m != null) {
+                val p = liveProgress(m)
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(RoundedCornerShape(50)).background(Color.White))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    HubCtl(androidx.compose.material.icons.Icons.Filled.SkipPrevious, 24.dp) { glance.skipPrev() }
+                    HubCtl(if (m.isPlaying) androidx.compose.material.icons.Icons.Filled.Pause
+                        else androidx.compose.material.icons.Icons.Filled.PlayArrow, 32.dp) { glance.togglePlayPause() }
+                    HubCtl(androidx.compose.material.icons.Icons.Filled.SkipNext, 24.dp) { glance.skipNext() }
                 }
             }
         }
-        if (m != null) {
-            CookieButtonGroup(
-                playing = m.isPlaying,
-                tones = ct,
-                onPrev = { glance.skipPrev() },
-                onToggle = { glance.togglePlayPause() },
-                onNext = { glance.skipNext() },
-                modifier = Modifier.fillMaxWidth(),
-                small = 38.dp,
-                wide = 70.dp,
-                height = 44.dp,
-            )
-        }
     }
+}
+
+@Composable
+private fun HubCtl(icon: androidx.compose.ui.graphics.vector.ImageVector, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape)
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { androidx.compose.material3.Icon(icon, null, tint = Color.White, modifier = Modifier.size(size)) }
 }
 
 @Composable

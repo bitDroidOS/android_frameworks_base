@@ -53,6 +53,10 @@ fun edgeBloomOnPosted(context: Context, sbn: StatusBarNotification?) {
     if (seen.size > 300) seen.clear()
     val on = runCatching { Settings.System.getInt(context.contentResolver, "bitdroid_edge_bloom", 1) == 1 }.getOrDefault(true)
     if (!on) return
+    // Do Not Disturb (or any mode that filters interruptions) keeps the edges dark
+    val nm = context.getSystemService(android.app.NotificationManager::class.java)
+    if (nm != null && nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL &&
+        nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return
     val pm = context.getSystemService(PowerManager::class.java)
     if (pm?.isInteractive != true) return
     val color = n.color.takeIf { it != Notification.COLOR_DEFAULT && Color.alpha(it) > 0 }

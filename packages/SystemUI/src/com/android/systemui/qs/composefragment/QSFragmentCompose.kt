@@ -780,11 +780,24 @@ constructor(
                                 )
                                 .padding(horizontal = qsHorizontalMargin())
                     ) {
+                        // bitDroid premium glass: the first pull-down gets the same glass row
+                        // (player + tall brightness and volume) as the full panel, never the
+                        // stock slider and Material player
+                        val hub = com.android.systemui.driftvane.qs.DriftQsStyle.hub
                         QuickQuickSettingsLayout(
-                            brightness = BrightnessSlider,
+                            brightness = if (hub) ({}) else BrightnessSlider,
                             tiles = Tiles,
-                            media = Media,
-                            mediaInRow = viewModel.qqsMediaInRow,
+                            media =
+                                if (hub) {
+                                    {
+                                        com.android.systemui.driftvane.qs.DriftQsHubRow(
+                                            glance = driftGlance,
+                                            brightness =
+                                                viewModel.containerViewModel.brightnessSliderViewModel,
+                                        )
+                                    }
+                                } else Media,
+                            mediaInRow = viewModel.qqsMediaInRow && !hub,
                         )
                     }
                 }
