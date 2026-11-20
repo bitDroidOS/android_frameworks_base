@@ -138,14 +138,8 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
     val all = if (!on) emptyList() else (lives + listOfNotNull(media)).distinctBy { keyOf(it) }
     val event: IslandEvent? = all.getOrNull(0)
     val maxPx by BloomIslandSpace.maxWidthPx.collectAsStateWithLifecycle()
-    // the second-activity bubble only shows when there's real room for it beside the island,
-    // so it never crowds the clock or the system icons
-    val densityTop = androidx.compose.ui.platform.LocalDensity.current
-    val second: IslandEvent? = all.getOrNull(1)?.takeIf {
-        val e0 = event ?: return@takeIf false
-        if (maxPx == Int.MAX_VALUE) return@takeIf false
-        with(densityTop) { (maxPx.toDp() - 40.dp) / 2 - wantedSide(e0) >= 36.dp + 14.dp }
-    }
+    // two at once: the island splits, one activity on each side of the camera
+    val second: IslandEvent? = all.getOrNull(1)
     LaunchedEffect(event == null) { if (event == null) BloomIslandSpace.widthPx.value = 0 }
     // the camera hole: leave a gap for it in the middle of the island
     val view = LocalView.current
@@ -167,7 +161,7 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         // each side of the camera gets the same width: as wide as the content wants, but never
         // more than the status bar can give on both sides
-        val bubbleDp = if (second != null) 36.dp else 0.dp
+        val bubbleDp = 0.dp
         val sideMax = with(density) {
             if (maxPx == Int.MAX_VALUE) 64.dp else maxOf((maxPx.toDp() - gap) / 2 - bubbleDp - 8.dp, 22.dp)
         }
@@ -175,17 +169,7 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
             Modifier.onSizeChanged { BloomIslandSpace.widthPx.value = it.width },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // keep the main island centered on the camera: balance the bubble with a spacer
-            AnimatedVisibility(second != null, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f)), exit = fadeOut() + scaleOut()) {
-                Spacer(Modifier.width(36.dp))
-            }
-            IslandBody(e, gap, repo, sideMax)
-            // a second live activity floats beside the island as a little black bubble
-            AnimatedVisibility(second != null, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f), initialScale = 0.2f), exit = fadeOut() + scaleOut(targetScale = 0.2f)) {
-                val holder = remember { mutableStateHolder<IslandEvent?>(null) }
-                if (second != null) holder.value = second
-                holder.value?.let { Bubble(it, repo) }
-            }
+            IslandBody(e, gap, repo, sideMax, second)
         }
     }
 }
@@ -195,7 +179,8 @@ private fun <T> mutableStateHolder(v: T) = Holder(v)
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: DriftGlanceRepository?, sideMax: androidx.compose.ui.unit.Dp) {
+private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: DriftGlanceRepository?, sideMax: androidx.compose.ui.unit.Dp,
+                       second: IslandEvent? = null) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var centerX by remember { mutableFloatStateOf(0f) }
@@ -225,16 +210,7 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    when (e) {
-                        is IslandEvent.Media -> repo?.let { DriftGlanceBarPanel.toggle(context, it, centerX) }
-                        // an install/download opens up in the island; long-press opens the app
-                        is IslandEvent.PromotedOngoing -> if (!isNav(e) && repo != null)
-                            DriftGlanceBarPanel.toggleActivity(context, repo, e.sbn.key, centerX) else open(context, e)
-                        else -> open(context, e)
-                    }
-                },
+                onClick = { tapIsland(e, context, repo, centerX); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (e is IslandEvent.Media) repo?.openMusic() else open(context, e)
@@ -243,7 +219,29 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
             .animateContentSize(spring(dampingRatio = 0.62f, stiffness = 380f)),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedContent(
+        if (second != null) {
+            // split island: the first activity on the left, the second on the right; each side
+            // opens its own card
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(islandH - 4.dp).clip(CircleShape).combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapIsland(e, context, repo, centerX) },
+                        onLongClick = { if (e is IslandEvent.Media) repo?.openMusic() else open(context, e) },
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) { MiniFace(e, tones) }
+                Spacer(Modifier.width(gap))
+                Box(
+                    Modifier.size(islandH - 4.dp).clip(CircleShape).combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapIsland(second, context, repo, centerX) },
+                        onLongClick = { if (second is IslandEvent.Media) repo?.openMusic() else open(context, second) },
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) { MiniFace(second, tones) }
+            }
+        } else AnimatedContent(
             e,
             contentKey = { keyOf(it) },
             transitionSpec = {
@@ -510,5 +508,26 @@ private fun ProgressRing(progress: Float, indeterminate: Boolean) {
         drawArc(Color.White.copy(alpha = 0.22f), 0f, 360f, false, tl, sz, style = st)
         if (indeterminate || progress < 0f) drawArc(Color(0xFF0A84FF), spin - 90f, 90f, false, tl, sz, style = st)
         else drawArc(Color(0xFF0A84FF), -90f, 360f * progress.coerceIn(0f, 1f), false, tl, sz, style = st)
+    }
+}
+
+/** What a tap on one activity does: music and installs open their card in the island. */
+private fun tapIsland(e: IslandEvent, context: android.content.Context, repo: DriftGlanceRepository?, centerX: Float) {
+    when (e) {
+        is IslandEvent.Media -> repo?.let { DriftGlanceBarPanel.toggle(context, it, centerX) }
+        // an install/download opens up in the island; long-press opens the app
+        is IslandEvent.PromotedOngoing -> if (!isNav(e) && repo != null)
+            DriftGlanceBarPanel.toggleActivity(context, repo, e.sbn.key, centerX) else open(context, e)
+        else -> open(context, e)
+    }
+}
+
+/** One activity squeezed to a single icon, for the split island. */
+@Composable
+private fun MiniFace(e: IslandEvent, tones: CookieTones) {
+    when (e) {
+        is IslandEvent.Media -> CookieArt(rememberArt(e.albumArt), 24.dp, e.isPlaying, tones)
+        is IslandEvent.PromotedOngoing -> if (isNav(e)) TurnArrow(turnDir(e), Color(0xFF34C759)) else AppIcon(e.appIcon)
+        else -> Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { Left(e, tones) }
     }
 }
