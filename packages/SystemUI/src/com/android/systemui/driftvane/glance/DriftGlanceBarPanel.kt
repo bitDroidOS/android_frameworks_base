@@ -297,8 +297,11 @@ object DriftGlanceBarPanel {
               if (act != null) {
                 ActivityCard(act, ct)
               } else if (m != null) {
+                // Apple-style black, with the buttons and seek bar colored from the album art
+                val art = rememberArt(m.albumArt)
+                val glow = artColor(art) ?: ct.primary
+                val at = remember(glow) { artTones(glow) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val art = rememberArt(m.albumArt)
                     // tap the art or the title for the music app
                     Box(Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { repo.openMusic(); dismiss() }) {
                         CookieArt(art, 64.dp, m.isPlaying, ct)
@@ -319,19 +322,19 @@ object DriftGlanceBarPanel {
                             Text(track, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (artist.isNotBlank()) {
-                                Text(artist, color = ct.primary, fontSize = 14.sp,
+                                Text(artist, color = glow, fontSize = 14.sp,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    EqBars(m.isPlaying, Modifier.height(16.dp), ct.primary)
+                    EqBars(m.isPlaying, Modifier.height(16.dp), glow)
                 }
                 Spacer(Modifier.height(10.dp))
-                WavySeek(repo, m, ct.primary, Color.White.copy(alpha = 0.25f), Modifier.fillMaxWidth())
+                WavySeek(repo, m, glow, Color.White.copy(alpha = 0.25f), Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 CookieButtonGroup(
                     playing = m.isPlaying,
-                    tones = cookieTones(),
+                    tones = at,
                     onPrev = { lastTouch = SystemClock.uptimeMillis(); repo.skipPrev() },
                     onToggle = { lastTouch = SystemClock.uptimeMillis(); repo.togglePlayPause() },
                     onNext = { lastTouch = SystemClock.uptimeMillis(); repo.skipNext() },
@@ -524,4 +527,17 @@ private fun ActivityCard(e: com.android.systemui.axdynamicbar.model.IslandEvent.
             color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
         else Text("tap the bar to open", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
     }
+}
+
+/** Button colors from one album color: a bright play button, darker tinted skip buttons. */
+internal fun artTones(c: Color): CookieTones {
+    fun mix(a: Color, b: Color, t: Float) = Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f)
+    val bright = mix(c, Color.White, 0.15f)
+    val dark = mix(c, Color.Black, 0.62f)
+    val onBright = if (bright.red * 0.299f + bright.green * 0.587f + bright.blue * 0.114f > 0.6f) Color(0xFF111114) else Color.White
+    return CookieTones(
+        container = Color.Black, onContainer = Color.White,
+        tonal = dark, onTonal = mix(c, Color.White, 0.55f),
+        primary = bright, onPrimary = onBright,
+    )
 }

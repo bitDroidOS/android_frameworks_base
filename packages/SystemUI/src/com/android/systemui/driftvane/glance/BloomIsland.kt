@@ -439,7 +439,7 @@ private fun EqBars(playing: Boolean, color: Color) {
 
 /** The album art's main color, brightened so it glows on black (the iOS waveform look). */
 @Composable
-private fun artColor(img: ImageBitmap?): Color? = remember(img) {
+internal fun artColor(img: ImageBitmap?): Color? = remember(img) {
     img ?: return@remember null
     runCatching {
         val b = android.graphics.Bitmap.createScaledBitmap(img.asAndroidBitmap(), 1, 1, true)
