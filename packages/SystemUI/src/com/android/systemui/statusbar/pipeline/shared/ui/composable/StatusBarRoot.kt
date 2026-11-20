@@ -871,7 +871,7 @@ private fun bloomIslandMakeRoom(bar: android.view.View) {
     val space = com.android.systemui.driftvane.glance.BloomIslandSpace
     val clock = bar.findViewById<android.view.View>(R.id.clock)
     val endContent = bar.findViewById<android.view.View>(R.id.status_bar_end_side_content)
-    val margin = (8 * bar.resources.displayMetrics.density).toInt()
+    val margin = (12 * bar.resources.displayMetrics.density).toInt()
     var clockRight = -1f
     var endWidth = 0
     val loc = IntArray(2)

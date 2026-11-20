@@ -137,8 +137,15 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
     SideEffect { IslandLive.events.value = lives }
     val all = if (!on) emptyList() else (lives + listOfNotNull(media)).distinctBy { keyOf(it) }
     val event: IslandEvent? = all.getOrNull(0)
-    val second: IslandEvent? = all.getOrNull(1)
     val maxPx by BloomIslandSpace.maxWidthPx.collectAsStateWithLifecycle()
+    // the second-activity bubble only shows when there's real room for it beside the island,
+    // so it never crowds the clock or the system icons
+    val densityTop = androidx.compose.ui.platform.LocalDensity.current
+    val second: IslandEvent? = all.getOrNull(1)?.takeIf {
+        val e0 = event ?: return@takeIf false
+        if (maxPx == Int.MAX_VALUE) return@takeIf false
+        with(densityTop) { (maxPx.toDp() - 40.dp) / 2 - wantedSide(e0) >= 36.dp + 14.dp }
+    }
     LaunchedEffect(event == null) { if (event == null) BloomIslandSpace.widthPx.value = 0 }
     // the camera hole: leave a gap for it in the middle of the island
     val view = LocalView.current
