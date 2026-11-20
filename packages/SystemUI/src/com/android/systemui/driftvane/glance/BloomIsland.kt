@@ -5,6 +5,8 @@
 
 package com.android.systemui.driftvane.glance
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.positionInWindow
 import android.app.ActivityOptions
@@ -123,9 +125,16 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
     // like iOS: no music island while you're inside the app that's playing it; it drops into the
     // island the moment you leave the app
     val fg by IslandForeground.pkg.collectAsStateWithLifecycle()
-    val media = glanceMedia?.takeIf {
-        it.track.isNotBlank() && !isOnKeyguard && (it.packageName.isEmpty() || it.packageName != fg)
+    // paused for 2 minutes: the music leaves the island until something plays again
+    var pausedLong by remember { mutableStateOf(false) }
+    LaunchedEffect(glanceMedia?.isPlaying, glanceMedia?.track) {
+        pausedLong = false
+        if (glanceMedia != null && !glanceMedia!!.isPlaying) { kotlinx.coroutines.delay(120_000); pausedLong = true }
     }
+    val media = glanceMedia?.takeIf {
+        it.track.isNotBlank() && !isOnKeyguard && !pausedLong && (it.packageName.isEmpty() || it.packageName != fg)
+    }
+    SideEffect { IslandLive.events.value = lives }
     val all = if (!on) emptyList() else (lives + listOfNotNull(media)).distinctBy { keyOf(it) }
     val event: IslandEvent? = all.getOrNull(0)
     val second: IslandEvent? = all.getOrNull(1)
@@ -213,6 +222,9 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     when (e) {
                         is IslandEvent.Media -> repo?.let { DriftGlanceBarPanel.toggle(context, it, centerX) }
+                        // an install/download opens up in the island; long-press opens the app
+                        is IslandEvent.PromotedOngoing -> if (!isNav(e) && repo != null)
+                            DriftGlanceBarPanel.toggleActivity(context, repo, e.sbn.key, centerX) else open(context, e)
                         else -> open(context, e)
                     }
                 },

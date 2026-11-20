@@ -49,7 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun BitArtBackdrop(repo: DriftGlanceRepository) {
     val context = LocalContext.current
     fun read() = runCatching {
-        Settings.Secure.getInt(context.contentResolver, "bitdroid_art_takeover", 1) == 1
+        Settings.Secure.getInt(context.contentResolver, "bitdroid_art_takeover", 0) == 1
     }.getOrDefault(true)
     var on by remember { mutableStateOf(read()) }
     DisposableEffect(Unit) {

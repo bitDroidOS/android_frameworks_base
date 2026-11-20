@@ -146,7 +146,7 @@ fun applyBloomStatusBar(clock: TextView, darkIntensity: Float) {
     if (clocks.none { it.get() === clock }) clocks.add(WeakReference(clock))
     lastDark[System.identityHashCode(clock)] = darkIntensity
     val dp = c.resources.displayMetrics.density
-    val style = sys(c, SB_STYLE, 1)
+    val style = sys(c, SB_STYLE, 0)
     val color = sys(c, SB_COLOR, 0)
     val cookie = sys(c, SB_SHAPE, 0) == 0
     val darkContent = darkIntensity < 0.5f

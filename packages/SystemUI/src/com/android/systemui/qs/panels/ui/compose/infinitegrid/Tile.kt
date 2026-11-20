@@ -600,42 +600,37 @@ private object TileDefaults {
         // bitDroid Bloom: light Material You tone when on, a deep tonal fill when off, all from
         // the wallpaper's palette
         if (DriftQsStyle.hub) {
+            // bitDroid Bloom: heavy Material You. On = your bright accent, off = a deep tonal
+            // fill, both straight from the wallpaper's palette.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            fun g(id: Int, fb: Long) = runCatching { Color(ctx.getColor(id)) }.getOrElse { Color(fb) }
+            val on = g(android.R.color.system_accent1_200, 0xFFD0BCFF)
+            val onText = g(android.R.color.system_accent1_900, 0xFF21005D)
+            val off = g(android.R.color.system_neutral2_800, 0xFF332D41)
+            val offText = g(android.R.color.system_neutral1_50, 0xFFF5EFF7)
+            val offIconBg = g(android.R.color.system_accent2_700, 0xFF4A4458)
             return when (uiState.visualState) {
-                STATE_ACTIVE -> {
-                    // premium glass: a tile lights up in its own color (Wi-Fi blue, Bluetooth
-                    // indigo, data green, flashlight amber...) as tinted glass, white on top
-                    val on = bitTileTint(uiState.label).copy(alpha = 0.88f)
-                    val onText = Color.White
-                    TileColors(
-                        background = on,
-                        iconBackground = Color.White.copy(alpha = 0.22f),
-                        label = onText,
-                        secondaryLabel = onText.copy(alpha = 0.8f),
-                        icon = onText,
-                    )
-                }
-                STATE_INACTIVE -> {
-                    val off = Color(0x2EFFFFFF) // Liquid Glass: clear glass when off
-                    val offText = Color.White
-                    TileColors(
-                        background = off,
-                        iconBackground = Color.Transparent,
-                        label = offText,
-                        secondaryLabel = offText.copy(alpha = 0.7f),
-                        icon = offText,
-                    )
-                }
-                else -> {
-                    val off = Color(0x2EFFFFFF) // Liquid Glass: clear glass when off
-                    val offText = Color.White
-                    TileColors(
-                        background = off.copy(alpha = 0.45f),
-                        iconBackground = Color.Transparent,
-                        label = offText.copy(alpha = 0.38f),
-                        secondaryLabel = offText.copy(alpha = 0.38f),
-                        icon = offText.copy(alpha = 0.38f),
-                    )
-                }
+                STATE_ACTIVE -> TileColors(
+                    background = on,
+                    iconBackground = onText.copy(alpha = 0.12f),
+                    label = onText,
+                    secondaryLabel = onText.copy(alpha = 0.75f),
+                    icon = onText,
+                )
+                STATE_INACTIVE -> TileColors(
+                    background = off,
+                    iconBackground = offIconBg,
+                    label = offText,
+                    secondaryLabel = offText.copy(alpha = 0.7f),
+                    icon = offText,
+                )
+                else -> TileColors(
+                    background = off.copy(alpha = 0.55f),
+                    iconBackground = Color.Transparent,
+                    label = offText.copy(alpha = 0.38f),
+                    secondaryLabel = offText.copy(alpha = 0.38f),
+                    icon = offText.copy(alpha = 0.38f),
+                )
             }
         }
         // DriftVaneOS: Classic Quick Settings fills the whole tile with the accent color when

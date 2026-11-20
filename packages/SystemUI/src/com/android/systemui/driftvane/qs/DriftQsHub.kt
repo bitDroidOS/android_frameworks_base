@@ -91,13 +91,13 @@ private fun hubTones(): HubTones {
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     return remember(conf) {
         fun g(id: Int, fb: Long) = runCatching { Color(context.getColor(id)) }.getOrElse { Color(fb) }
-        // Liquid Glass Hub: clear glass panels, bright glass fills
+        // Bloom: deep tonal panels with your bright accent filling the sliders
         HubTones(
-            surface = Color(0x2EFFFFFF),
-            fillTop = Color(0xFFFFFFFF),
-            fill = Color(0xE6FFFFFF),
-            onFill = Color(0xFF111114),
-            onSurface = Color.White,
+            surface = g(android.R.color.system_neutral2_800, 0xFF332D41),
+            fillTop = g(android.R.color.system_accent1_100, 0xFFEADDFF),
+            fill = g(android.R.color.system_accent1_200, 0xFFD0BCFF),
+            onFill = g(android.R.color.system_accent1_900, 0xFF21005D),
+            onSurface = g(android.R.color.system_neutral1_50, 0xFFF5EFF7),
         )
     }
 }
@@ -124,51 +124,37 @@ fun DriftQsHubRow(
 
 @Composable
 private fun HubMediaCard(glance: DriftGlanceRepository, modifier: Modifier) {
-    // bitDroid premium glass: frosted card made from the album art, sharp art, white controls
+    // bitDroid Bloom: a deep tonal card, the art spinning on a cookie, your accent on the controls
     val media by glance.media.mediaEvent.collectAsState()
     val m = media
-    val art = remember(m?.albumArt) {
-        runCatching { m?.albumArt?.toBitmap(320, 320)?.asImageBitmap() }.getOrNull()
-    }
-    val shape = RoundedCornerShape(28.dp)
+    val t = hubTones()
+    val art = remember(m?.albumArt) { runCatching { m?.albumArt?.toBitmap(320, 320)?.asImageBitmap() }.getOrNull() }
+    val ct = com.android.systemui.driftvane.glance.cookieTones()
     Box(
-        modifier
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.10f))
+        modifier.clip(RoundedCornerShape(28.dp)).background(t.surface)
             .clickable(remember { MutableInteractionSource() }, indication = null) { glance.openMusic() },
     ) {
-        if (art != null) androidx.compose.foundation.Image(
-            art, null,
-            Modifier.fillMaxSize().graphicsLayer { scaleX = 1.6f; scaleY = 1.6f }.blur(30.dp),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (art != null) 0.35f else 0.1f)))
-        Box(Modifier.fillMaxSize().border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.06f))), shape))
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.14f))) {
-                    if (art != null) androidx.compose.foundation.Image(art, null, Modifier.fillMaxSize(),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                }
+                com.android.systemui.driftvane.glance.CookieArt(art, 48.dp, m?.isPlaying == true, ct)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(m?.track ?: "Nothing playing", color = Color.White, fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (m == null) "Tap to open music" else m.artist, color = Color.White.copy(alpha = 0.7f),
+                    Text(m?.track ?: "Nothing playing", color = t.onSurface, fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (m == null) "Tap to open music" else m.artist, color = t.fill,
                         fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (m != null) {
                 val p = liveProgress(m)
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(RoundedCornerShape(50)).background(Color.White))
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(t.onSurface.copy(alpha = 0.15f))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(RoundedCornerShape(50)).background(t.fill))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    HubCtl(androidx.compose.material.icons.Icons.Filled.SkipPrevious, 24.dp) { glance.skipPrev() }
+                    HubCtl(androidx.compose.material.icons.Icons.Filled.SkipPrevious, 22.dp, t.onSurface, null) { glance.skipPrev() }
                     HubCtl(if (m.isPlaying) androidx.compose.material.icons.Icons.Filled.Pause
-                        else androidx.compose.material.icons.Icons.Filled.PlayArrow, 32.dp) { glance.togglePlayPause() }
-                    HubCtl(androidx.compose.material.icons.Icons.Filled.SkipNext, 24.dp) { glance.skipNext() }
+                        else androidx.compose.material.icons.Icons.Filled.PlayArrow, 26.dp, t.onFill, t.fill) { glance.togglePlayPause() }
+                    HubCtl(androidx.compose.material.icons.Icons.Filled.SkipNext, 22.dp, t.onSurface, null) { glance.skipNext() }
                 }
             }
         }
@@ -176,12 +162,13 @@ private fun HubMediaCard(glance: DriftGlanceRepository, modifier: Modifier) {
 }
 
 @Composable
-private fun HubCtl(icon: androidx.compose.ui.graphics.vector.ImageVector, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun HubCtl(icon: androidx.compose.ui.graphics.vector.ImageVector, size: androidx.compose.ui.unit.Dp, tint: Color, bg: Color?, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape)
+        Modifier.size(40.dp).clip(if (bg != null) com.android.systemui.driftvane.glance.CookieShape else CircleShape)
+            .background(bg ?: Color.Transparent)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { androidx.compose.material3.Icon(icon, null, tint = Color.White, modifier = Modifier.size(size)) }
+    ) { androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(size)) }
 }
 
 @Composable

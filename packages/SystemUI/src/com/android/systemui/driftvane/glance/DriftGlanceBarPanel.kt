@@ -5,6 +5,8 @@
 
 package com.android.systemui.driftvane.glance
 
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -69,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -106,9 +109,16 @@ object DriftGlanceBarPanel {
     private var view: ComposeView? = null
     private var owner: PanelOwner? = null
     private val open = mutableStateOf(false)
+    /** bitDroid: the island activity (an install, upload...) shown instead of the player, by key. */
+    private val activityKey = mutableStateOf<String?>(null)
 
     fun toggle(context: Context, repo: DriftGlanceRepository, originX: Float) {
-        main.post { if (view != null) dismiss() else show(context, repo, originX) }
+        main.post { activityKey.value = null; if (view != null) dismiss() else show(context, repo, originX) }
+    }
+
+    /** Tap on an island activity: it opens up into a card right in the island. */
+    fun toggleActivity(context: Context, repo: DriftGlanceRepository, key: String, originX: Float) {
+        main.post { activityKey.value = key; if (view != null) dismiss() else show(context, repo, originX) }
     }
 
     fun dismiss() {
@@ -240,15 +250,22 @@ object DriftGlanceBarPanel {
             delay(9000)
             dismiss()
         }
-        // nothing playing any more: close
-        LaunchedEffect(media) { if (media == null) dismiss() }
+        val actKey by activityKey
+        val lives by IslandLive.events.collectAsStateWithLifecycle()
+        val act = actKey?.let { k -> lives.firstOrNull { it is com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing && it.sbn.key == k } }
+            as? com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing
+        // nothing to show any more: close
+        LaunchedEffect(media, act, actKey) { if ((actKey == null && media == null) || (actKey != null && act == null)) dismiss() }
 
         var dragY by remember { mutableFloatStateOf(0f) }
-        val m = media ?: return
+        val ct = cookieTones()
+        val m = media
+        if (actKey == null && m == null) return
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(top = with(density) { statusBarTop.toDp() } + 2.dp, start = 10.dp, end = 10.dp, bottom = 12.dp),
+                // starts right where the island is, so the island itself grows into the player
+                .padding(top = 6.dp, start = 8.dp, end = 8.dp, bottom = 12.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -272,13 +289,20 @@ object DriftGlanceBarPanel {
                             lastTouch = SystemClock.uptimeMillis()
                         }
                     }
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(tones.container)
-                    .padding(18.dp),
+                    // the island's own black, Bloom inside
+                    .clip(RoundedCornerShape(42.dp))
+                    .background(Color.Black)
+                    .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
             ) {
+              if (act != null) {
+                ActivityCard(act, ct)
+              } else if (m != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val art = rememberArt(m.albumArt)
-                    CookieArt(art, 64.dp, m.isPlaying, cookieTones())
+                    // tap the art or the title for the music app
+                    Box(Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { repo.openMusic(); dismiss() }) {
+                        CookieArt(art, 64.dp, m.isPlaying, ct)
+                    }
                     Spacer(Modifier.width(14.dp))
                     AnimatedContent(
                         targetState = m.track to m.artist,
@@ -287,21 +311,23 @@ object DriftGlanceBarPanel {
                                 (fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { -it / 3 })
                         },
                         label = "panelTrack",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).clickable(remember { MutableInteractionSource() }, indication = null) {
+                            repo.openMusic(); dismiss()
+                        },
                     ) { (track, artist) ->
                         Column {
-                            Text(track, color = tones.onContainer, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                            Text(track, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (artist.isNotBlank()) {
-                                Text(artist, color = tones.onContainer.copy(alpha = 0.7f), fontSize = 14.sp,
+                                Text(artist, color = ct.primary, fontSize = 14.sp,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    EqBars(m.isPlaying, Modifier.height(16.dp), tones.onContainer)
+                    EqBars(m.isPlaying, Modifier.height(16.dp), ct.primary)
                 }
                 Spacer(Modifier.height(10.dp))
-                WavySeek(repo, m, tones.onContainer, tones.onContainer, Modifier.fillMaxWidth())
+                WavySeek(repo, m, ct.primary, Color.White.copy(alpha = 0.25f), Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 CookieButtonGroup(
                     playing = m.isPlaying,
@@ -314,6 +340,7 @@ object DriftGlanceBarPanel {
                         translationY = (1f - buttonsIn.value) * 10.dp.toPx()
                     },
                 )
+              }
             }
         }
     }
@@ -438,5 +465,63 @@ object DriftGlanceBarPanel {
         override val onBackPressedDispatcher: OnBackPressedDispatcher get() = back
         init { saved.performRestore(null) }
         fun handle(e: Lifecycle.Event) = registry.handleLifecycleEvent(e)
+    }
+}
+
+/** The island's live activities, so the island card can follow an install's progress. */
+object IslandLive {
+    val events = kotlinx.coroutines.flow.MutableStateFlow<List<com.android.systemui.axdynamicbar.model.IslandEvent>>(emptyList())
+}
+
+/**
+ * An island activity opened up (an install, a download, an upload): app, title, text and a
+ * Bloom progress bar. Tap the progress bar to open the app.
+ */
+@Composable
+private fun ActivityCard(e: com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing, ct: CookieTones) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(CookieShape).background(ct.tonal), contentAlignment = Alignment.Center) {
+                e.appIcon?.let { d ->
+                    val bmp = remember(d) { runCatching { d.toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+                    if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.size(26.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(e.title.ifBlank { e.appName }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = e.text.ifBlank { e.appName }
+                if (sub.isNotBlank()) Text(sub, color = ct.primary, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        val anim by androidx.compose.animation.core.animateFloatAsState(e.progress.coerceIn(0f, 1f), label = "actp")
+        val spin by androidx.compose.animation.core.rememberInfiniteTransition(label = "ind").animateFloat(
+            0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1200)), label = "indv")
+        Box(
+            Modifier.fillMaxWidth().height(28.dp)
+                .clickable(remember { MutableInteractionSource() }, indication = null) {
+                    runCatching {
+                        val opts = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                            android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+                        e.sbn.notification.contentIntent?.send(context, 0, null, null, null, null, opts)
+                    }
+                    DriftGlanceBarPanel.dismiss()
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)))
+            if (e.progress >= 0f && !e.isIndeterminate) {
+                Box(Modifier.fillMaxWidth(anim).height(10.dp).clip(RoundedCornerShape(50)).background(ct.primary))
+            } else {
+                Box(Modifier.fillMaxWidth(0.3f).height(10.dp).graphicsLayer { translationX = size.width * (spin * 3.3f - 1f) }
+                    .clip(RoundedCornerShape(50)).background(ct.primary))
+            }
+        }
+        if (e.progress >= 0f && !e.isIndeterminate) Text("${(e.progress * 100).toInt()}% · tap the bar to open",
+            color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+        else Text("tap the bar to open", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
