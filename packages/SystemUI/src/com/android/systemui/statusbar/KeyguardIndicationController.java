@@ -688,6 +688,14 @@ public class KeyguardIndicationController {
     }
 
     private void updateLockScreenBatteryMsg(boolean animate) {
+        // bitDroid: the glance stack's charging pill already shows this; the old text line would
+        // peek out from behind it
+        boolean bitGlance = android.provider.Settings.Secure.getInt(mContext.getContentResolver(),
+                "driftvane_lockscreen_glance", 1) == 1;
+        if (bitGlance) {
+            mRotateTextViewController.hideIndication(INDICATION_TYPE_BATTERY);
+            return;
+        }
         if (mBatteryPresent && (mPowerPluggedIn || mEnableBatteryDefender)) {
             String powerIndication = computePowerIndication();
             if (DEBUG_CHARGING_SPEED) {
