@@ -790,11 +790,13 @@ constructor(
                             media =
                                 if (hub) {
                                     {
-                                        com.android.systemui.driftvane.qs.DriftQsHubRow(
-                                            glance = driftGlance,
-                                            brightness =
-                                                viewModel.containerViewModel.brightnessSliderViewModel,
-                                        )
+                                        Element(Elements.BitHubRow, Modifier) {
+                                            com.android.systemui.driftvane.qs.DriftQsHubRow(
+                                                glance = driftGlance,
+                                                brightness =
+                                                    viewModel.containerViewModel.brightnessSliderViewModel,
+                                            )
+                                        }
                                     }
                                 } else Media,
                             mediaInRow = viewModel.qqsMediaInRow && !hub,
@@ -930,11 +932,13 @@ constructor(
                                 media =
                                     if (hub) {
                                         {
-                                            com.android.systemui.driftvane.qs.DriftQsHubRow(
-                                                glance = driftGlance,
-                                                brightness =
-                                                    containerViewModel.brightnessSliderViewModel,
-                                            )
+                                            Element(Elements.BitHubRow, Modifier) {
+                                                com.android.systemui.driftvane.qs.DriftQsHubRow(
+                                                    glance = driftGlance,
+                                                    brightness =
+                                                        containerViewModel.brightnessSliderViewModel,
+                                                )
+                                            }
                                         }
                                     } else {
                                         Media

@@ -34,6 +34,9 @@ object QuickSettings {
         val GridAnchor = ElementKey("QuickSettingsGridAnchor")
         val FooterActions = ElementKey("QuickSettingsFooterActions")
         val BrightnessSlider = ElementKey("BrightnessSlider")
+        // bitDroid: the player + sliders row, shared so it glides from the first pull-down into
+        // the full panel instead of showing twice
+        val BitHubRow = ElementKey("BitHubRow")
 
         fun TileSpec.toElementKey() =
             ElementKey(this.spec, TileIdentity(this), contentPicker = SharedQsTileContentPicker)

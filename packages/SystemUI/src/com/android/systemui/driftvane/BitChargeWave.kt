@@ -44,7 +44,7 @@ import kotlin.math.sin
 /**
  * bitDroid: plug in and a liquid wave rises up the screen to your battery level, with the
  * percentage and the time until full, then drains away. Green while charging, lilac when full.
- * Replaces the stock charging ripple (Settings: bitdroid_charge_wave, default on).
+ * Replaces the stock charging ripple (Settings: bitdroid_charge_wave, off by default).
  */
 object BitChargeWave {
     private const val KEY = "bitdroid_charge_wave"
@@ -54,9 +54,9 @@ object BitChargeWave {
     @JvmStatic
     fun isEnabled(context: Context): Boolean =
         try {
-            Settings.Secure.getInt(context.contentResolver, KEY, 1) == 1
+            Settings.Secure.getInt(context.contentResolver, KEY, 0) == 1
         } catch (e: Exception) {
-            true
+            false
         }
 
     @JvmStatic

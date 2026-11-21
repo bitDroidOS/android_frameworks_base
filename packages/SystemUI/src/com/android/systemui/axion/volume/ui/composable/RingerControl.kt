@@ -90,7 +90,7 @@ fun RingerCircleButton(
     }
 }
 
-/** DriftVaneOS: AuroraOSP-style ringer bubble: solid black circle, plain white icon. */
+/** bitDroid Bloom volume: the ringer is a scalloped cookie in your light accent, dark icon. */
 @Composable
 fun AuroraRingerButton(
     ringerMode: AxionRingerMode,
@@ -104,7 +104,7 @@ fun AuroraRingerButton(
             .size(AuroraRingerSize)
             .graphicsLayer { this.alpha = bubbleAlpha }
             .clip(BloomScallop) // bitDroid: Material You scalloped cookie
-            .background(AuroraPillColor)
+            .background(bloomVolTone(android.R.color.system_accent1_200, 0xFFD0BCFF))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -117,7 +117,7 @@ fun AuroraRingerButton(
                 painter = painterResource(mode.iconRes),
                 contentDescription = mode.label,
                 modifier = Modifier.size(SliderIconSize + 2.dp),
-                tint = androidx.compose.ui.graphics.Color.White,
+                tint = bloomVolTone(android.R.color.system_accent1_900, 0xFF21005D),
             )
         }
     }

@@ -32,7 +32,7 @@ class AxDynamicBarSettings @Inject constructor(
         // DriftVaneOS defaults: only media and ongoing activities (calls, timers,
         // recordings, navigation and other ongoing chips) are on out of the box.
         val DEFAULT_DISABLED_EVENTS = setOf(
-            "sports", "bluetooth", "hotspot", "charging", "alarm", "ringer", "vpn",
+            "sports", "bluetooth", "hotspot", "alarm", "ringer", "vpn",
             "clipboard", "notification", "app_switch", "torch", "biometric_unlock",
         )
     }

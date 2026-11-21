@@ -64,3 +64,28 @@ internal val HeaderIconSize = 20.dp
 @Composable
 internal fun volumePanelSecondaryContentColor() =
     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+
+// bitDroid Bloom volume: the glass panel, redone in Material You. A deep tonal pill from your
+// wallpaper's palette with a soft accent rim, and a wide track that fills with your accent.
+@Composable
+internal fun bloomVolTone(id: Int, fallback: Long): androidx.compose.ui.graphics.Color {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(id, ctx.resources.configuration) {
+        runCatching { androidx.compose.ui.graphics.Color(ctx.getColor(id)) }
+            .getOrElse { androidx.compose.ui.graphics.Color(fallback) }
+    }
+}
+
+@Composable
+internal fun bloomVolPanel() = bloomVolTone(android.R.color.system_accent2_900, 0xFF1D192B).copy(alpha = 0.95f)
+
+@Composable
+internal fun bloomVolRim() = androidx.compose.ui.graphics.Brush.verticalGradient(
+    listOf(
+        bloomVolTone(android.R.color.system_accent1_200, 0xFFD0BCFF).copy(alpha = 0.45f),
+        bloomVolTone(android.R.color.system_accent1_200, 0xFFD0BCFF).copy(alpha = 0.06f),
+    )
+)
+
+@Composable
+internal fun bloomVolContent() = bloomVolTone(android.R.color.system_accent1_100, 0xFFEADDFF)

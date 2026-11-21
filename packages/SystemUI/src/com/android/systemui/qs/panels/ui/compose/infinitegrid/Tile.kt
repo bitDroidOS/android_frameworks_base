@@ -173,7 +173,13 @@ fun ContentScope.Tile(
                 tile.state.collect { value = it.toIconProvider() }
             }
 
-        val colors = TileDefaults.getColorForState(uiState, iconOnly)
+        val colors0 = TileDefaults.getColorForState(uiState, iconOnly)
+        // bitDroid Bloom: switched-on tiles take different tones of your palette
+        val bloomTint =
+            if (DriftQsStyle.hub && uiState.visualState == STATE_ACTIVE)
+                com.android.systemui.driftvane.qs.bloomTileTint(tile.spec.spec)
+            else null
+        val colors = if (bloomTint != null) colors0.copy(background = bloomTint) else colors0
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
@@ -181,6 +187,13 @@ fun ContentScope.Tile(
 
         // TODO(b/361789146): Draw the shapes instead of clipping
         val tileShape by TileDefaults.animateTileShapeAsState(uiState)
+        // bitDroid Bloom: each tile has its own Bloom shape that blooms open when switched on
+        val bloomShape =
+            com.android.systemui.driftvane.qs.rememberBloomTileShape(
+                tile.spec.spec,
+                uiState.visualState == STATE_ACTIVE,
+                iconOnly,
+            )
         val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
@@ -225,7 +238,7 @@ fun ContentScope.Tile(
             TileExpandable(
                 expandable = expandable,
                 color = { animatedColor },
-                shape = tileShape,
+                shape = if (DriftQsStyle.hub) bloomShape else tileShape,
                 squishiness = squishiness,
                 hapticsViewModel = hapticsViewModel,
                 modifier =

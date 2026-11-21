@@ -174,11 +174,13 @@ constructor(
         val islandOn = try {
             android.provider.Settings.Secure.getInt(context.contentResolver, "bitdroid_island", 1) == 1
         } catch (e: Exception) { true }
-        if (islandOn) return
+        // the full-screen charging wave is an option in bitDroid Enhancements (off by default);
+        // when it's on it plays even with the island
         if (com.android.systemui.driftvane.BitChargeWave.isEnabled(context)) {
             com.android.systemui.driftvane.BitChargeWave.show(context, lastLevel)
             return
         }
+        if (islandOn) return
         if (rippleView.rippleInProgress() || rippleView.parent != null) {
             // Skip if ripple is still playing, or not playing but already added the parent
             // (which might happen just before the animation starts or right after

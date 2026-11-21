@@ -24,6 +24,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -323,11 +324,11 @@ private fun ContentScope.CollapsedPanelContent(
                         .matchParentSize()
                         .element(VolumeElements.PanelBackground)
                         .graphicsLayer { alpha = visibilityProgress }
-                        .background(AuroraPillColor, CardShape)
+                        .background(bloomVolPanel(), CardShape)
+                        .border(1.dp, bloomVolRim(), CardShape)
                 )
                 androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.material3.LocalContentColor provides
-                        androidx.compose.ui.graphics.Color.White
+                    androidx.compose.material3.LocalContentColor provides bloomVolContent()
                 ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,

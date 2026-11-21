@@ -351,32 +351,27 @@ private fun VolumeSlider(
     }
 }
 
-/** DriftVaneOS: AuroraOSP-style track: a thin accent pill that fills from the bottom,
- *  with a column of dots marking the empty part. Nothing else, no thumb. */
+/** bitDroid Bloom volume: the liquid-glass track in Material You. A wide soft pill tinted with
+ *  your accent fills from the bottom with a light-to-bright accent gradient. */
 @Composable
 private fun AuroraTrack(fraction: Float) {
-    val fill = MaterialTheme.colorScheme.primary
-    val dot = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.32f)
+    val top = bloomVolTone(android.R.color.system_accent1_100, 0xFFEADDFF)
+    val bottom = bloomVolTone(android.R.color.system_accent1_300, 0xFFB69DF8)
+    val empty = bloomVolTone(android.R.color.system_accent1_100, 0xFFEADDFF).copy(alpha = 0.13f)
+    val shown by androidx.compose.animation.core.animateFloatAsState(
+        fraction, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 900f), label = "bloomVol")
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val w = AuroraTrackWidth.toPx()
+        val w = size.width * 0.72f
         val x = (size.width - w) / 2f
         val h = size.height
-        val active = if (fraction <= 0f) 0f else (h * fraction).coerceAtLeast(w)
+        val r = CornerRadius(w * 0.42f, w * 0.42f)
+        drawRoundRect(color = empty, topLeft = Offset(x, 0f), size = Size(w, h), cornerRadius = r)
+        val active = if (shown <= 0.001f) 0f else (h * shown).coerceAtLeast(w * 0.5f)
         if (active > 0f) {
             drawRoundRect(
-                color = fill,
-                topLeft = Offset(x, h - active),
-                size = Size(w, active),
-                cornerRadius = CornerRadius(w / 2f, w / 2f),
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom), startY = h - active, endY = h),
+                topLeft = Offset(x, h - active), size = Size(w, active), cornerRadius = r,
             )
-        }
-        val r = AuroraDotRadius.toPx()
-        val step = AuroraDotSpacing.toPx()
-        val limit = h - active - step
-        var y = r
-        while (y <= limit) {
-            drawCircle(color = dot, radius = r, center = Offset(size.width / 2f, y))
-            y += step
         }
     }
 }
