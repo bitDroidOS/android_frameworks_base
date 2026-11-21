@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -238,11 +239,20 @@ fun ContentScope.Tile(
             TileExpandable(
                 expandable = expandable,
                 color = { animatedColor },
-                shape = if (DriftQsStyle.hub) bloomShape else tileShape,
+                // the expandable keeps the plain rounded shape (it rebuilds itself whenever its
+                // shape changes, which froze SystemUI while a Bloom shape animated); the Bloom
+                // shape is a clip on the outside instead
+                shape = tileShape,
                 squishiness = squishiness,
                 hapticsViewModel = hapticsViewModel,
                 modifier =
                     modifier
+                        .then(
+                            if (DriftQsStyle.hub) Modifier.graphicsLayer {
+                                shape = bloomShape
+                                clip = true
+                            } else Modifier
+                        )
                         .then(surfaceRevealModifier)
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
