@@ -122,12 +122,16 @@ public class EdgeEffect {
     /**
      * The natural frequency of the stretch spring.
      */
-    private static final double NATURAL_FREQUENCY = 24.657;
+    // bitDroid squishy scrolling (persist.sys.bitdroid.squish, on by default)
+    private static final boolean SQUISH =
+            android.os.SystemProperties.getBoolean("persist.sys.bitdroid.squish", true);
+
+    private static final double NATURAL_FREQUENCY = SQUISH ? 15.5 : 24.657;
 
     /**
      * The damping ratio of the stretch spring.
      */
-    private static final double DAMPING_RATIO = 0.98;
+    private static final double DAMPING_RATIO = SQUISH ? 0.55 : 0.98;
 
     /**
      * The variation of the velocity for the stretch effect when it meets the bound.
@@ -141,9 +145,9 @@ public class EdgeEffect {
     public @interface EdgeEffectType {
     }
 
-    private static final float LINEAR_STRETCH_INTENSITY = 0.016f;
+    private static final float LINEAR_STRETCH_INTENSITY = SQUISH ? 0.026f : 0.016f;
 
-    private static final float EXP_STRETCH_INTENSITY = 0.016f;
+    private static final float EXP_STRETCH_INTENSITY = SQUISH ? 0.026f : 0.016f;
 
     private static final float SCROLL_DIST_AFFECTED_BY_EXP_STRETCH = 0.33f;
 
