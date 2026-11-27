@@ -72,6 +72,26 @@ public final class DriftPixelProps {
         { "TAGS", "release-keys" },
     };
 
+    // bitDroid app spoofing (Enhancements › Spoofing), all Settings.System
+    private static final String SETTING_PHOTOS = "bitdroid_spoof_photos"; // 1 = on (default)
+    private static final String SETTING_SNAP = "bitdroid_spoof_snap";     // 0 = off (default)
+    private static final String SETTING_APPS = "bitdroid_spoof_apps";     // comma list
+    private static final String PACKAGE_PHOTOS = "com.google.android.apps.photos";
+    private static final String PACKAGE_SNAP = "com.snapchat.android";
+
+    // Pixel XL: the last phone with unlimited original-quality Photos backup
+    private static final String[][] PIXEL_XL = {
+        { "BRAND", "google" }, { "MANUFACTURER", "Google" },
+        { "DEVICE", "marlin" }, { "PRODUCT", "marlin" }, { "MODEL", "Pixel XL" },
+        { "FINGERPRINT", "google/marlin/marlin:10/QP1A.191005.007.A3/5972272:user/release-keys" },
+    };
+
+    // newest Pixel, for apps that only turn features on for it
+    private static final String[][] PIXEL_NEWEST = {
+        { "BRAND", "google" }, { "MANUFACTURER", "Google" },
+        { "DEVICE", "mustang" }, { "PRODUCT", "mustang" }, { "MODEL", "Pixel 10 Pro XL" },
+    };
+
     private DriftPixelProps() { }
 
     public static void setProps(Context context) {
@@ -81,6 +101,20 @@ public final class DriftPixelProps {
         final String processName = Application.getProcessName();
         if (TextUtils.isEmpty(packageName) || TextUtils.isEmpty(processName)) return;
 
+        if (PACKAGE_PHOTOS.equals(packageName)) {
+            if (getInt(context, SETTING_PHOTOS, 1) == 1) apply(PIXEL_XL);
+            return;
+        }
+        if (PACKAGE_SNAP.equals(packageName)) {
+            // Snapchat: present the same certified stock Pixel the integrity check sees
+            if (getInt(context, SETTING_SNAP, 0) == 1) applyProfile(context);
+            return;
+        }
+        if (inList(context, packageName)) {
+            apply(PIXEL_NEWEST);
+            return;
+        }
+
         if (!isEnabled(context)) return;
 
         final boolean isGmsUnstable = PACKAGE_GMS.equals(packageName)
@@ -89,6 +123,29 @@ public final class DriftPixelProps {
         if (!isGmsUnstable && !isFinsky) return;
 
         applyProfile(context);
+    }
+
+    private static int getInt(Context context, String key, int def) {
+        try {
+            return Settings.System.getInt(context.getContentResolver(), key, def);
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    private static boolean inList(Context context, String pkg) {
+        try {
+            final String list = Settings.System.getString(context.getContentResolver(), SETTING_APPS);
+            if (TextUtils.isEmpty(list)) return false;
+            for (String p : list.split(",")) {
+                if (pkg.equals(p.trim())) return true;
+            }
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    private static void apply(String[][] profile) {
+        for (String[] kv : profile) setField(kv[0], kv[1]);
     }
 
     private static boolean isEnabled(Context context) {
