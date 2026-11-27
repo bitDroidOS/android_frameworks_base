@@ -138,6 +138,7 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
     val all = if (!on) emptyList() else (lives + listOfNotNull(media)).distinctBy { keyOf(it) }
     val event: IslandEvent? = all.getOrNull(0)
     val maxPx by BloomIslandSpace.maxWidthPx.collectAsStateWithLifecycle()
+    val look = rememberIslandLook()
     // two at once: the island splits, one activity on each side of the camera
     val second: IslandEvent? = all.getOrNull(1)
     LaunchedEffect(event == null) { if (event == null) BloomIslandSpace.widthPx.value = 0 }
@@ -169,7 +170,8 @@ fun BloomIsland(vm: AxDynamicBarChipViewModel, isOnKeyguard: Boolean) {
             Modifier.onSizeChanged { BloomIslandSpace.widthPx.value = it.width },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IslandBody(e, gap, repo, sideMax, second)
+            if (look.style == 1) CapsuleIsland(all, gap, repo, sideMax, look)
+            else IslandBody(e, gap, repo, sideMax, second)
         }
     }
 }
@@ -272,7 +274,7 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
 }
 
 /** How wide each side of the island would like to be for this activity. */
-private fun wantedSide(e: IslandEvent): androidx.compose.ui.unit.Dp = when (e) {
+internal fun wantedSide(e: IslandEvent): androidx.compose.ui.unit.Dp = when (e) {
     is IslandEvent.Media -> 52.dp
     is IslandEvent.Charging -> 64.dp
     is IslandEvent.Call, is IslandEvent.Timer, is IslandEvent.Stopwatch -> 76.dp
@@ -281,12 +283,12 @@ private fun wantedSide(e: IslandEvent): androidx.compose.ui.unit.Dp = when (e) {
     else -> 60.dp
 }
 
-private fun keyOf(e: IslandEvent): String = when (e) {
+internal fun keyOf(e: IslandEvent): String = when (e) {
     is IslandEvent.Media -> "media"
     else -> e.id
 }
 
-private fun open(context: android.content.Context, e: IslandEvent) {
+internal fun open(context: android.content.Context, e: IslandEvent) {
     val pi: PendingIntent? = when (e) {
         is IslandEvent.Call -> e.sbn.notification.contentIntent
         is IslandEvent.PromotedOngoing -> e.sbn.notification.contentIntent
@@ -300,7 +302,7 @@ private fun open(context: android.content.Context, e: IslandEvent) {
 }
 
 @Composable
-private fun Left(e: IslandEvent, tones: CookieTones) {
+internal fun Left(e: IslandEvent, tones: CookieTones) {
     when (e) {
         is IslandEvent.Media -> CookieArt(rememberArt(e.albumArt), 22.dp, e.isPlaying, tones)
         is IslandEvent.Call -> Glyph(Icons.Filled.Call, Color(0xFF6DD58C))
@@ -316,7 +318,7 @@ private fun Left(e: IslandEvent, tones: CookieTones) {
 
 private fun navText(e: IslandEvent.PromotedOngoing) = "${e.title} ${e.text} ${e.shortText}"
 
-private fun isNav(e: IslandEvent.PromotedOngoing): Boolean =
+internal fun isNav(e: IslandEvent.PromotedOngoing): Boolean =
     e.sbn.notification.category == android.app.Notification.CATEGORY_NAVIGATION ||
         e.sbn.packageName.contains("maps", ignoreCase = true) ||
         Regex("\\b(turn|exit|continue|head|merge|keep)\\b", RegexOption.IGNORE_CASE).containsMatchIn(navText(e))
@@ -358,7 +360,7 @@ private fun TurnArrow(dir: Int, color: Color) {
     }
 }
 
-private fun navDistance(e: IslandEvent.PromotedOngoing): String? =
+internal fun navDistance(e: IslandEvent.PromotedOngoing): String? =
     Regex("(\\d+(?:[.,]\\d+)?\\s?(?:ft|mi|m|km|yd))", RegexOption.IGNORE_CASE).find(navText(e))?.value
 
 /** The detached bubble for a second live activity. */
@@ -383,7 +385,7 @@ private fun Bubble(e: IslandEvent, repo: DriftGlanceRepository?) {
 }
 
 @Composable
-private fun Right(e: IslandEvent, tones: CookieTones) {
+internal fun Right(e: IslandEvent, tones: CookieTones) {
     when (e) {
         is IslandEvent.Media -> EqBars(e.isPlaying, artColor(rememberArt(e.albumArt)) ?: tones.primary)
         is IslandEvent.Call -> Label(ticking { now -> fmtClock(now - e.callStartTimeMs) }, Color(0xFF6DD58C))
@@ -517,7 +519,7 @@ private fun ProgressRing(progress: Float, indeterminate: Boolean) {
 }
 
 /** What a tap on one activity does: music and installs open their card in the island. */
-private fun tapIsland(e: IslandEvent, context: android.content.Context, repo: DriftGlanceRepository?, centerX: Float) {
+internal fun tapIsland(e: IslandEvent, context: android.content.Context, repo: DriftGlanceRepository?, centerX: Float) {
     when (e) {
         is IslandEvent.Media -> repo?.let { DriftGlanceBarPanel.toggle(context, it, centerX) }
         // an install/download opens up in the island; long-press opens the app

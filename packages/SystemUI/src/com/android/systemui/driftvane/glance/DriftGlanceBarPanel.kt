@@ -501,7 +501,19 @@ object IslandLive {
 @Composable
 private fun ActivityCard(e: com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing, ct: CookieTones) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    Column {
+    // tap anywhere on the card to open the app (the download, the install, the upload...)
+    val openIt = {
+        runCatching {
+            val opts = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+            e.sbn.notification.contentIntent?.send(context, 0, null, null, null, null, opts)
+                ?: context.packageManager.getLaunchIntentForPackage(e.sbn.packageName)?.let {
+                    it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); context.startActivity(it)
+                }
+        }
+        DriftGlanceBarPanel.dismiss()
+    }
+    Column(Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { openIt() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CookieShape).background(ct.tonal), contentAlignment = Alignment.Center) {
                 e.appIcon?.let { d ->
@@ -516,21 +528,18 @@ private fun ActivityCard(e: com.android.systemui.axdynamicbar.model.IslandEvent.
                 val sub = e.text.ifBlank { e.appName }
                 if (sub.isNotBlank()) Text(sub, color = ct.primary, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(ct.tonal)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) { Text("Open", color = ct.onTonal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
         Spacer(Modifier.height(14.dp))
         val anim by androidx.compose.animation.core.animateFloatAsState(e.progress.coerceIn(0f, 1f), label = "actp")
         val spin by androidx.compose.animation.core.rememberInfiniteTransition(label = "ind").animateFloat(
             0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1200)), label = "indv")
         Box(
-            Modifier.fillMaxWidth().height(28.dp)
-                .clickable(remember { MutableInteractionSource() }, indication = null) {
-                    runCatching {
-                        val opts = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
-                            android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
-                        e.sbn.notification.contentIntent?.send(context, 0, null, null, null, null, opts)
-                    }
-                    DriftGlanceBarPanel.dismiss()
-                },
+            Modifier.fillMaxWidth().height(28.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)))
@@ -541,9 +550,9 @@ private fun ActivityCard(e: com.android.systemui.axdynamicbar.model.IslandEvent.
                     .clip(RoundedCornerShape(50)).background(ct.primary))
             }
         }
-        if (e.progress >= 0f && !e.isIndeterminate) Text("${(e.progress * 100).toInt()}% · tap the bar to open",
+        if (e.progress >= 0f && !e.isIndeterminate) Text("${(e.progress * 100).toInt()}% · tap to open",
             color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
-        else Text("tap the bar to open", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+        else Text("tap to open", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
