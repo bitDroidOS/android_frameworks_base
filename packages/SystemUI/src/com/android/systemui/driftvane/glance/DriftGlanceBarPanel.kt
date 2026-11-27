@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -178,6 +179,11 @@ object DriftGlanceBarPanel {
         ).apply {
             gravity = Gravity.TOP or Gravity.FILL_HORIZONTAL
             title = "bitDroidGlancePlayer"
+            // Popup background "Blur": frost whatever's behind the card
+            if (IslandPrefs.read(context).popup == 1) {
+                flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                blurBehindRadius = 64
+            }
             // the window starts at the very top of the screen (not under the status bar),
             // so the player sits right under the pill
             fitInsetsTypes = 0
@@ -259,6 +265,7 @@ object DriftGlanceBarPanel {
 
         var dragY by remember { mutableFloatStateOf(0f) }
         val ct = cookieTones()
+        val popupStyle = rememberIslandLook().popup
         val m = media
         if (actKey == null && m == null) return
         Box(
@@ -289,9 +296,20 @@ object DriftGlanceBarPanel {
                             lastTouch = SystemClock.uptimeMillis()
                         }
                     }
-                    // the island's own black, Bloom inside
+                    // the island's own black, Bloom inside (or frosted / Bloom-tinted, from
+                    // Enhancements › Island › Popup background)
                     .clip(RoundedCornerShape(42.dp))
-                    .background(Color.Black)
+                    .then(
+                        when (popupStyle) {
+                            1 -> Modifier.background(Color.Black.copy(alpha = 0.55f))
+                            2 -> Modifier.background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(ct.primary.copy(alpha = 0.35f).compositeOver(Color.Black), Color.Black)
+                                )
+                            )
+                            else -> Modifier.background(Color.Black)
+                        }
+                    )
                     .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
             ) {
               if (act != null) {

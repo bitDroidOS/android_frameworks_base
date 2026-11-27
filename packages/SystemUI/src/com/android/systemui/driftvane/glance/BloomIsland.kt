@@ -190,9 +190,11 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
     // lens), so the black always covers the whole camera with an even, slim border around it.
     val d = view.resources.displayMetrics.density
     val cutRect = remember(view) { view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull { it.top == 0 } }
-    val islandH = remember(cutRect) {
+    // size and position tweaks from Enhancements › Island (all 100% / 0 by default)
+    val look = rememberIslandLook()
+    val islandH = remember(cutRect, look.h) {
         val camDp = (cutRect?.let { minOf(it.width(), it.height()) } ?: (26 * d).toInt()) / d
-        (camDp + 7f).coerceIn(31f, 37f).dp
+        ((camDp + 7f).coerceIn(31f, 37f) * look.h).dp
     }
     var shiftY by remember { mutableFloatStateOf(0f) }
     Box(
@@ -202,7 +204,10 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
                 val top = c.positionInWindow().y
                 shiftY = cam.exactCenterY() - (top + c.size.height / 2f)
             }
-            .graphicsLayer { translationY = shiftY }
+            .graphicsLayer {
+                translationY = shiftY + look.yDp * d
+                translationX = look.xDp * d
+            }
             .height(islandH)
             .onGloballyPositioned { centerX = it.boundsInWindow().center.x }
             .clip(RoundedCornerShape(50))
@@ -254,7 +259,7 @@ private fun IslandBody(e: IslandEvent, gap: androidx.compose.ui.unit.Dp, repo: D
                 Modifier.padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val side = minOf(wantedSide(ev), sideMax)
+                val side = minOf(wantedSide(ev) * look.w, sideMax)
                 Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) { Left(ev, tones) }
                 Box(Modifier.width(gap), contentAlignment = Alignment.Center) {
                     // Halo: while charging, a ring fills up around the camera itself
