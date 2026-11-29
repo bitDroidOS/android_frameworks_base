@@ -248,6 +248,9 @@ constructor(
 
     fun seekTo(positionMs: Long) = media.seekTo(positionMs)
 
+    /** The playing app's media session, for liking songs from the island / lock screen. */
+    fun mediaController(): android.media.session.MediaController? = media.getActiveController()
+
     fun openMusic() = media.openMediaApp()
 
     fun openAlarms() {

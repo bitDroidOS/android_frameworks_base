@@ -213,7 +213,7 @@ constructor(
         }
     }
 
-    private fun getActiveController(): MediaController? {
+    fun getActiveController(): MediaController? {
         val event = _mediaEvent.value
         val bound = activeMediaController
         if (bound != null &&

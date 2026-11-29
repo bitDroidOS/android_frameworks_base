@@ -79,11 +79,12 @@ internal fun CapsuleMediaCard(repo: DriftGlanceRepository, m: IslandEvent.Media,
     val art = rememberArt(m.albumArt)
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var device by remember { mutableStateOf(m.outputDeviceName.ifBlank { outputDeviceName(ctx) }) }
-    var liked by remember(m.track) { mutableStateOf(false) }
+    var like by remember(m.track) { mutableStateOf(likeState(repo.mediaController())) }
     LaunchedEffect(m.isPlaying, m.position) {
         while (true) {
             now = SystemClock.elapsedRealtime()
             device = m.outputDeviceName.ifBlank { outputDeviceName(ctx) }
+            like = likeState(repo.mediaController())
             delay(500)
         }
     }
@@ -92,12 +93,13 @@ internal fun CapsuleMediaCard(repo: DriftGlanceRepository, m: IslandEvent.Media,
         .coerceIn(0L, m.duration.coerceAtLeast(0L))
     SamsungPlayer(
         art = art, title = m.track, artist = m.artist, playing = m.isPlaying,
-        positionMs = pos, durationMs = m.duration, accent = accent, deviceName = device, liked = liked,
+        positionMs = pos, durationMs = m.duration, accent = accent, deviceName = device,
+        liked = like.second, likeSupported = like.first,
         onSeek = { repo.seekTo(it) },
         onPrev = { repo.skipPrev() },
         onToggle = { repo.togglePlayPause() },
         onNext = { repo.skipNext() },
-        onLike = { liked = !liked },
+        onLike = { like = like.first to !like.second; toggleLike(repo.mediaController()) },
         onOutput = { DriftGlanceBarPanel.dismiss(); openOutputSwitcher(ctx) },
         onOpen = { repo.openMusic(); DriftGlanceBarPanel.dismiss() },
         onTouch = onTouch,

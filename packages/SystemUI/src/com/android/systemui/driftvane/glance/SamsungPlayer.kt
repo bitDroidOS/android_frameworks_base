@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,8 +29,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -112,6 +113,7 @@ fun SamsungPlayer(
     accent: Color,
     deviceName: String,
     liked: Boolean,
+    likeSupported: Boolean = true,
     onSeek: (Long) -> Unit,
     onPrev: () -> Unit,
     onToggle: () -> Unit,
@@ -143,13 +145,36 @@ fun SamsungPlayer(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SamsungRound(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, false,
-                    if (liked) accent else Color.White) { onTouch(); onLike() }
+                SamsungLike(liked, likeSupported, accent) { onTouch(); onLike() }
                 SamsungRound(Icons.Filled.SkipPrevious, true) { onTouch(); onPrev() }
                 SamsungRound(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, true) { onTouch(); onToggle() }
                 SamsungRound(Icons.Filled.SkipNext, true) { onTouch(); onNext() }
                 SamsungRound(Icons.AutoMirrored.Filled.QueueMusic, false) { onTouch(); onOpen() }
             }
+        }
+    }
+}
+
+/**
+ * Spotify-style like: a plus in a ring; once liked it fills with the song's color and turns into
+ * a check. Dimmed when the playing app doesn't let other apps like songs.
+ */
+@Composable
+fun SamsungLike(liked: Boolean, supported: Boolean, accent: Color, onClick: () -> Unit) {
+    val fill by animateFloatAsState(if (liked) 1f else 0f, tween(220), label = "like")
+    Box(
+        Modifier.size(52.dp).clip(CircleShape).clickable(enabled = supported, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape)
+                .background(accent.copy(alpha = fill))
+                .then(if (liked) Modifier else Modifier.border(2.dp, Color.White.copy(alpha = if (supported) 1f else 0.35f), CircleShape)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (liked) Icons.Filled.Check else Icons.Filled.Add, if (liked) "Liked" else "Like",
+                tint = if (liked) Color.Black else Color.White.copy(alpha = if (supported) 1f else 0.35f),
+                modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -266,6 +291,61 @@ fun openOutputSwitcher(ctx: android.content.Context) {
         } else {
             ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+}
+
+/*
+ * Liking a song from outside the music app. Apps put their like button in the media session as a
+ * custom action (Spotify "Add to Liked Songs", YouTube Music thumbs up, ...) or support a heart /
+ * thumbs rating. We read whichever the app has: its state comes back from the app, so it stays in
+ * sync with what you liked inside the app.
+ */
+private fun likeAction(c: android.media.session.MediaController?): android.media.session.PlaybackState.CustomAction? {
+    val acts = c?.playbackState?.customActions ?: return null
+    return acts.firstOrNull { a ->
+        val k = (a.action + " " + a.name).lowercase()
+        !k.contains("dislike") && !k.contains("thumb_down") && !k.contains("thumbs down") && !k.contains("thumbs_down") &&
+            listOf("like", "heart", "favorite", "favourite", "love", "collection", "library", "save", "thumb_up",
+                "thumbs up", "thumbs_up", "thumbup").any { k.contains(it) }
+    }
+}
+
+private fun actionMeansLiked(a: android.media.session.PlaybackState.CustomAction): Boolean {
+    val k = (a.action + " " + a.name).lowercase()
+    return when {
+        k.contains("add") || k.contains("save to") -> false
+        listOf("remove", "unlike", "un-like", "unfavorite", "unfavourite", "unsave", "liked", "saved",
+            "in library", "in your library", "undo", "_on", "selected", "checked").any { k.contains(it) } -> true
+        else -> false
+    }
+}
+
+/** (can we like songs in this app, is this song liked) */
+fun likeState(c: android.media.session.MediaController?): Pair<Boolean, Boolean> {
+    c ?: return false to false
+    likeAction(c)?.let { return true to actionMeansLiked(it) }
+    val type = c.ratingType
+    if (type == android.media.Rating.RATING_HEART || type == android.media.Rating.RATING_THUMB_UP_DOWN) {
+        val r = c.metadata?.getRating(android.media.MediaMetadata.METADATA_KEY_USER_RATING)
+        val liked = r != null && r.isRated && (if (type == android.media.Rating.RATING_HEART) r.hasHeart() else r.isThumbUp)
+        return true to liked
+    }
+    return false to false
+}
+
+/** Like or unlike the playing song in its own app. */
+fun toggleLike(c: android.media.session.MediaController?) {
+    c ?: return
+    val a = likeAction(c)
+    if (a != null) { c.transportControls.sendCustomAction(a, null); return }
+    val liked = likeState(c).second
+    runCatching {
+        when (c.ratingType) {
+            android.media.Rating.RATING_HEART -> c.transportControls.setRating(android.media.Rating.newHeartRating(!liked))
+            android.media.Rating.RATING_THUMB_UP_DOWN ->
+                c.transportControls.setRating(if (liked) android.media.Rating.newUnratedRating(android.media.Rating.RATING_THUMB_UP_DOWN)
+                    else android.media.Rating.newThumbRating(true))
         }
     }
 }

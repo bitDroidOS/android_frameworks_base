@@ -148,7 +148,7 @@ public class NotificationListener extends NotificationListenerWithPlugins implem
         }
         // bitDroid: new messages drop out of the island with Reply
         try {
-            com.android.systemui.driftvane.BitIslandMessages.onPosted(mContext, sbn);
+            com.android.systemui.driftvane.BitIslandMessages.onPosted(mContext, sbn, rankingMap);
         } catch (Throwable t) {
             Log.w(TAG, "island messages", t);
         }

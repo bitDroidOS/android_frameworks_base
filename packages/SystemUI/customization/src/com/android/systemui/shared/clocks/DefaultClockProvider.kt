@@ -60,7 +60,7 @@ constructor(
         return listOf(
             ClockMetadata(DEFAULT_CLOCK_ID),
             ClockMetadata(FLEX_CLOCK_ID, isDeprecated = true, replacementTarget = DEFAULT_CLOCK_ID),
-        )
+        ) + (1..com.android.systemui.shared.clocks.view.BitClockStyles.COUNT).map { ClockMetadata(BIT_CLOCK_PREFIX + it) }
     }
 
     override fun createClock(ctx: Context, settings: ClockSettings): ClockController {
@@ -98,6 +98,26 @@ constructor(
         }
 
         val fontAxes = getDefaultAxes(settings).merge(settings.axes)
+        // bitDroid clock styles show up in Wallpaper & style › Clock with a live-drawn thumbnail
+        val bit = settings.clockId?.removePrefix(BIT_CLOCK_PREFIX)?.takeIf { settings.clockId != it }?.toIntOrNull()
+        if (bit != null) {
+            val name = BIT_CLOCK_NAMES.getOrElse(bit - 1) { "bitDroid $bit" }
+            val bmp = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888)
+            runCatching {
+                com.android.systemui.shared.clocks.view.BitClockStyles.draw(
+                    android.graphics.Canvas(bmp), layoutInflater.context, bit, 480f, 480f, false,
+                    android.text.format.DateFormat.is24HourFormat(layoutInflater.context))
+            }
+            return ClockPickerConfig(
+                settings.clockId!!,
+                name,
+                "bitDroid clock: $name",
+                android.graphics.drawable.BitmapDrawable(resources, bmp),
+                isReactiveToTone = true,
+                axes = fontAxes,
+                presetConfig = null,
+            )
+        }
         return ClockPickerConfig(
             settings.clockId ?: DEFAULT_CLOCK_ID,
             resources.getString(R.string.clock_default_name),
@@ -117,6 +137,14 @@ constructor(
     }
 
     companion object {
+        /** bitDroid clock styles are clock ids BIT_CLOCK_1 .. BIT_CLOCK_22 (same order as Settings). */
+        const val BIT_CLOCK_PREFIX = "BIT_CLOCK_"
+        val BIT_CLOCK_NAMES = listOf(
+            "Bloom bold", "Thin", "Stacked", "Cookie", "Pill", "Analog Bloom", "Words", "Neon", "Serif",
+            "Outline", "Gradient", "Flip", "Dots", "Ring", "Big minute", "Vertical", "Date", "Glass",
+            "Binary", "Mood cookie", "Split color", "Typewriter",
+        )
+
         // 750ms @ 120hz -> 90 frames of animation
         // In practice, 30 looks good enough and limits our memory usage
         const val NUM_CLOCK_FONT_ANIMATION_STEPS = 30

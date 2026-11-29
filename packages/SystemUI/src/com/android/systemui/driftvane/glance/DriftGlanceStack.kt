@@ -127,7 +127,10 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     val battery by repo.battery.collectAsStateWithLifecycle()
 
     if (expanded) {
-        ExpandedSheet(repo, media, battery, modifier.fillMaxSize())
+        val m = media
+        // Capsule island style: the same Samsung One UI player as the island
+        if (rememberIslandLook().style == 1 && m != null && m.track.isNotBlank()) SamsungLockSheet(repo, m, modifier.fillMaxSize())
+        else ExpandedSheet(repo, media, battery, modifier.fillMaxSize())
         return
     }
 
@@ -200,6 +203,57 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
     }
 }
 
+// --------------------------------------------------------------------- Samsung lock player
+
+/**
+ * Tap the lock screen music pill (Capsule island style) and the Samsung One UI player slides up
+ * from it. Tap anywhere else to close it.
+ */
+@Composable
+private fun SamsungLockSheet(
+    repo: DriftGlanceRepository,
+    m: com.android.systemui.axdynamicbar.model.IslandEvent.Media,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val prog = remember { Animatable(0f) }
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { prog.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 360f)) }
+    val close: () -> Unit = {
+        if (!closing) {
+            closing = true
+            scope.launch {
+                prog.animateTo(0f, tween(220, easing = FastOutLinearInEasing))
+                repo.closePlayer()
+            }
+        }
+    }
+    val ct = cookieTones()
+    val accent = accentOf(m, ct)
+    val pc = prog.value.coerceIn(0f, 1f)
+    Box(
+        modifier.fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.35f * pc))
+            .pointerInput(Unit) { detectTapGestures { close() } },
+    ) {
+        Box(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
+                .graphicsLayer {
+                    val p = prog.value
+                    translationY = (1f - p) * 140.dp.toPx()
+                    scaleX = 0.9f + 0.1f * p
+                    scaleY = scaleX
+                    alpha = pc
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                }
+                // taps on the card stay on the card
+                .pointerInput(Unit) { detectTapGestures { } },
+        ) {
+            CapsuleMediaCard(repo, m, accent) {}
+        }
+    }
+}
+
 // --------------------------------------------------------------------- mini player
 
 /**
@@ -219,8 +273,12 @@ private fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val art = rememberArt(media.albumArt)
-    // bitDroid: the cookie look, colored from the wallpaper's Material You palette
-    val ct = cookieTones()
+    // bitDroid: the cookie look, colored from the wallpaper's Material You palette. With the
+    // Capsule island it's dark like Samsung's (white text, white play button).
+    val samsung = rememberIslandLook().style == 1
+    val ct0 = cookieTones()
+    val ct = if (!samsung) ct0 else ct0.copy(
+        container = Color(0xFF141218), onContainer = Color.White, primary = Color.White, onPrimary = Color.Black)
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }

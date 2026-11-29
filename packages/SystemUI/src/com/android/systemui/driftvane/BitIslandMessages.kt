@@ -71,9 +71,11 @@ import com.android.systemui.driftvane.glance.rememberArt
 import kotlinx.coroutines.delay
 
 /**
- * bitDroid island messages: a new text drops out of the camera island as a black card (app icon,
- * who, what), with Reply right there. Tap the card to open the chat. Goes away by itself after a
- * few seconds unless you're replying. Settings.System "bitdroid_island_msgs" (1 = on, default).
+ * bitDroid island notifications: anything that would pop up as a heads-up banner drops out of
+ * the camera island instead, as a black card (app icon, who, what) with Reply or the app's first
+ * button right there. Tap the card to open it. The banner itself is suppressed
+ * (PeekBitIslandSuppressor), so nothing overlaps. Calls, alarms and full-screen alerts keep
+ * their normal UI. Settings.System "bitdroid_island_msgs" (1 = on, default).
  */
 object BitIslandMessages {
     private val main = Handler(Looper.getMainLooper())
@@ -81,42 +83,71 @@ object BitIslandMessages {
     private var owner: Owner? = null
     private val seen = HashMap<String, Long>()
 
+    private fun enabled(context: Context) =
+        runCatching { Settings.System.getInt(context.contentResolver, "bitdroid_island_msgs", 1) == 1 }.getOrDefault(true)
+
+    /**
+     * Would this notification drop out of the island (and so skip its banner)? [importance] is
+     * the channel importance from the ranking; only HIGH and up would have been a banner.
+     */
     @JvmStatic
-    fun onPosted(context: Context, sbn: StatusBarNotification?) {
+    fun wouldShow(context: Context, sbn: StatusBarNotification?, importance: Int): Boolean {
+        sbn ?: return false
+        val n = sbn.notification ?: return false
+        if (importance < android.app.NotificationManager.IMPORTANCE_HIGH) return false
+        if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY or
+                Notification.FLAG_FOREGROUND_SERVICE) != 0) return false
+        // calls, alarms and anything full-screen keep their own UI
+        if (n.fullScreenIntent != null) return false
+        if (n.category == Notification.CATEGORY_CALL || n.category == Notification.CATEGORY_ALARM ||
+            n.category == Notification.CATEGORY_NAVIGATION || n.category == Notification.CATEGORY_STOPWATCH) return false
+        val title = n.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+            ?: n.extras.getCharSequence(Notification.EXTRA_TITLE)
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)
+        if (title.isNullOrBlank() && text.isNullOrBlank() && !n.extras.containsKey(Notification.EXTRA_MESSAGES)) return false
+        if (!enabled(context)) return false
+        if (context.getSystemService(PowerManager::class.java)?.isInteractive != true) return false
+        if (context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return false
+        return true
+    }
+
+    @JvmStatic
+    fun onPosted(context: Context, sbn: StatusBarNotification?, rankingMap: android.service.notification.NotificationListenerService.RankingMap?) {
         sbn ?: return
         val n = sbn.notification ?: return
-        if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
-        val isMsg = n.category == Notification.CATEGORY_MESSAGE ||
-            n.extras.containsKey(Notification.EXTRA_MESSAGES) ||
-            Notification.MessagingStyle::class.java.name == n.extras.getString(Notification.EXTRA_TEMPLATE)
-        if (!isMsg) return
-        // only a newer message, not a re-post of the same one
+        val r = android.service.notification.NotificationListenerService.Ranking()
+        val importance = if (rankingMap?.getRanking(sbn.key, r) == true) r.importance
+            else android.app.NotificationManager.IMPORTANCE_DEFAULT
+        if (!wouldShow(context, sbn, importance)) return
+        // only something new, not a quiet re-post of the same one
+        if (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 && seen.containsKey(sbn.key)) return
         val prev = seen.put(sbn.key, n.`when`)
-        if (prev != null && prev >= n.`when`) return
+        if (prev != null && prev >= n.`when` && n.extras.containsKey(Notification.EXTRA_MESSAGES)) return
         if (seen.size > 300) seen.clear()
-        val on = runCatching { Settings.System.getInt(context.contentResolver, "bitdroid_island_msgs", 1) == 1 }.getOrDefault(true)
-        if (!on) return
-        val nm = context.getSystemService(android.app.NotificationManager::class.java)
-        if (nm != null && nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL &&
-            nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return
-        if (context.getSystemService(PowerManager::class.java)?.isInteractive != true) return
 
         val who = n.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
             ?: n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val msgs = n.extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)
         val last = msgs?.lastOrNull() as? Bundle
         val text = last?.getCharSequence("text")?.toString()
+            ?: n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
             ?: n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         val sender = (last?.getParcelable("sender_person", android.app.Person::class.java))?.name?.toString()
         val reply = n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
+        val other = n.actions?.firstOrNull { a -> a !== reply && a.remoteInputs.isNullOrEmpty() && a.actionIntent != null }
         val icon = runCatching { context.packageManager.getApplicationIcon(sbn.packageName) }.getOrNull()
         val title = if (sender != null && sender != who && who.isNotBlank()) "$sender · $who" else (sender ?: who)
-        main.post { show(context, Msg(title, text, icon, n.contentIntent, reply)) }
+        main.post { show(context, Msg(title.ifBlank { appName(context, sbn.packageName) }, text, icon, n.contentIntent, reply, other)) }
     }
+
+    private fun appName(context: Context, pkg: String) = runCatching {
+        context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
 
     private class Msg(
         val who: String, val text: String, val icon: Drawable?,
         val open: android.app.PendingIntent?, val reply: Notification.Action?,
+        val other: Notification.Action? = null,
     )
 
     private fun show(context: Context, m: Msg) {
@@ -158,6 +189,10 @@ object BitIslandMessages {
                     remove()
                 },
                 onDone = { remove() },
+                onOther = {
+                    runCatching { m.other?.actionIntent?.send(context, 0, Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) }
+                    remove()
+                },
             )
         }
         lp = WindowManager.LayoutParams(
@@ -185,7 +220,7 @@ object BitIslandMessages {
     }
 
     @Composable
-    private fun Card(m: Msg, onOpen: () -> Unit, onReplyMode: () -> Unit, onSend: (String) -> Unit, onDone: () -> Unit) {
+    private fun Card(m: Msg, onOpen: () -> Unit, onReplyMode: () -> Unit, onSend: (String) -> Unit, onDone: () -> Unit, onOther: () -> Unit) {
         var replying by remember { mutableStateOf(false) }
         var txt by remember { mutableStateOf("") }
         val grow = remember { Animatable(0.4f) }
@@ -214,6 +249,16 @@ object BitIslandMessages {
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(m.text, color = Color.White.copy(alpha = 0.75f), fontSize = 15.sp,
                             maxLines = if (replying) 4 else 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (m.reply == null && m.other != null && !replying) {
+                        Box(
+                            Modifier.widthIn(max = 120.dp).clip(RoundedCornerShape(50)).background(Color(0xFF2A2A33))
+                                .clickable { onOther() }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Text(m.other.title?.toString().orEmpty(), color = Color.White, fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     if (m.reply != null && !replying) {
                         Box(

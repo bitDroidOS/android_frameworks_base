@@ -110,6 +110,10 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
     private var bloomSpeed = 1
     private var bloomColor = 0
     private var bitClockStyle = 0
+    // picked in Wallpaper & style › Clock (clock id BIT_CLOCK_n); otherwise the Enhancements setting
+    private val pickedBitStyle: Int? = clockCtx.settings.clockId
+        ?.takeIf { it.startsWith(com.android.systemui.shared.clocks.DefaultClockProvider.BIT_CLOCK_PREFIX) }
+        ?.removePrefix(com.android.systemui.shared.clocks.DefaultClockProvider.BIT_CLOCK_PREFIX)?.toIntOrNull()
     private var bloomRead = 0L
 
     private fun readBloomPrefs() {
@@ -121,7 +125,7 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
         bloomShape = g("bitdroid_clock_shape", 0)
         bloomSpeed = g("bitdroid_clock_speed", 1)
         bloomColor = g("bitdroid_clock_color", 0)
-        bitClockStyle = g("bitdroid_clock_style", 2).coerceIn(0, BitClockStyles.COUNT)
+        bitClockStyle = (pickedBitStyle ?: g("bitdroid_clock_style", 2)).coerceIn(0, BitClockStyles.COUNT)
     }
 
     private fun drawBloomCookie(canvas: Canvas) {

@@ -124,6 +124,13 @@ class PeekAxDynamicBarSuppressor(
     override fun shouldSuppress(): Boolean = settings.isNotificationEventsActive()
 }
 
+/** bitDroid: no heads-up banner when the notification drops out of the island instead. */
+class PeekBitIslandSuppressor(private val context: android.content.Context) :
+    VisualInterruptionFilter(types = setOf(PEEK), reason = "shown in the bitDroid island") {
+    override fun shouldSuppress(entry: NotificationEntry) =
+        com.android.systemui.driftvane.BitIslandMessages.wouldShow(context, entry.sbn, entry.importance)
+}
+
 class PulseDisabledSuppressor(
     private val ambientDisplayConfiguration: AmbientDisplayConfiguration,
     private val userTracker: UserTracker,
