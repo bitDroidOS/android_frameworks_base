@@ -287,8 +287,7 @@ object DriftGlanceBarPanel {
         ) {
             Column(
                 Modifier
-                    .widthIn(max = if (capsule) 340.dp else 460.dp)
-                    .fillMaxWidth()
+                    .then(if (capsule) Modifier else Modifier.widthIn(max = 460.dp).fillMaxWidth())
                     .graphicsLayer {
                         transformOrigin = TransformOrigin(originFraction, 0f)
                         scaleX = sx.value
@@ -308,10 +307,10 @@ object DriftGlanceBarPanel {
                     }
                     // the island's own black, Bloom inside (or frosted / Bloom-tinted, from
                     // Enhancements › Island › Popup background)
-                    .clip(RoundedCornerShape(if (capsule) 34.dp else 42.dp))
+                    .clip(RoundedCornerShape(if (capsule) 30.dp else 42.dp))
                     .then(
-                        if (capsule) Modifier.capsuleCardBackground(capAccent)
-                            .then(if (look.outline) Modifier.border(1.5.dp, capAccent, RoundedCornerShape(34.dp)) else Modifier)
+                        // Capsule: the Samsung card draws itself; just the optional color border here
+                        if (capsule) (if (look.outline) Modifier.border(1.5.dp, capAccent, RoundedCornerShape(30.dp)) else Modifier)
                         else when (popupStyle) {
                             1 -> Modifier.background(Color.Black.copy(alpha = 0.55f))
                             2 -> Modifier.background(
@@ -323,7 +322,7 @@ object DriftGlanceBarPanel {
                         }
                     )
                     .then(
-                        if (capsule) Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)
+                        if (capsule) Modifier
                         else Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp)
                     ),
             ) {

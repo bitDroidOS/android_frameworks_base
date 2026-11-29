@@ -166,10 +166,10 @@ internal fun CapsuleIsland(
                 },
                 label = "capsule",
             ) { ev ->
-                Row(Modifier.padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // the app's tile, a small rounded square at the left end
+                Row(Modifier.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Samsung: the tile fills the pill with a thin black rim
                     Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
-                        CapsuleTile(ev, islandH - 10.dp, accentOf(ev, tones), tones)
+                        CapsuleTile(ev, islandH - 6.dp, accentOf(ev, tones), tones)
                     }
                     Spacer(Modifier.width(capGap))
                     Box(Modifier.width(side).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
@@ -205,10 +205,10 @@ private fun Bracket(visible: Boolean, left: Boolean, h: Dp, onTap: () -> Unit) {
         if (!visible) return@Box
         Canvas(Modifier.width(9.dp).fillMaxHeight()) {
             val w = 3.dp.toPx()
-            val r = size.height * 0.42f
+            val r = size.height * 0.46f
             val cx = if (left) size.width + r - w * 1.2f else -r + w * 1.2f
             drawArc(
-                color = Color(0xFF6F7378),
+                color = Color.Black.copy(alpha = 0.45f),
                 startAngle = if (left) 150f else -30f,
                 sweepAngle = 60f,
                 useCenter = false,
@@ -222,28 +222,29 @@ private fun Bracket(visible: Boolean, left: Boolean, h: Dp, onTap: () -> Unit) {
 
 @Composable
 internal fun CapsuleTile(e: IslandEvent, size: Dp, accent: Color, tones: CookieTones) {
-    // a small rounded square (album art / app icon), not a stretched pill
-    val box = Modifier.size(size).clip(RoundedCornerShape(size * 0.34f))
     when (e) {
+        // Samsung: music gets a wide rounded tile of the album art
         is IslandEvent.Media -> {
+            val box = Modifier.width(size * 1.8f).height(size).clip(RoundedCornerShape(size * 0.42f))
             val art = rememberArt(e.albumArt)
             if (art != null) Image(art, null, box, contentScale = ContentScale.Crop)
             else Box(box.background(accent))
         }
         is IslandEvent.PromotedOngoing -> {
+            val box = Modifier.size(size).clip(RoundedCornerShape(size * 0.32f))
             val icon = rememberArt(e.appIcon)
             if (icon != null) Image(icon, null, box, contentScale = ContentScale.Crop)
-            else Box(box.background(accent.copy(alpha = 0.3f)))
+            else Box(box.background(accent))
         }
-        is IslandEvent.Charging -> Box(box.background(accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-            TileGlyph(Icons.Filled.BatteryChargingFull, accent, size)
-        }
-        else -> Box(box.background(accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+        // Samsung: a solid square in the app's color with a light glyph
+        else -> Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(accent),
+            contentAlignment = Alignment.Center) {
             when (e) {
-                is IslandEvent.Call -> TileGlyph(Icons.Filled.Call, accent, size)
-                is IslandEvent.Timer, is IslandEvent.Stopwatch -> TileGlyph(Icons.Filled.Timer, accent, size)
-                is IslandEvent.Alarm -> TileGlyph(Icons.Filled.Alarm, accent, size)
-                is IslandEvent.AudioRecording -> TileGlyph(Icons.Filled.Mic, accent, size)
+                is IslandEvent.Charging -> TileGlyph(Icons.Filled.BatteryChargingFull, Color(0xFFF1ECFF), size)
+                is IslandEvent.Call -> TileGlyph(Icons.Filled.Call, Color(0xFFF1ECFF), size)
+                is IslandEvent.Timer, is IslandEvent.Stopwatch -> TileGlyph(Icons.Filled.Timer, Color(0xFFF1ECFF), size)
+                is IslandEvent.Alarm -> TileGlyph(Icons.Filled.Alarm, Color(0xFFF1ECFF), size)
+                is IslandEvent.AudioRecording -> TileGlyph(Icons.Filled.Mic, Color(0xFFF1ECFF), size)
                 else -> Left(e, tones)
             }
         }
@@ -252,23 +253,36 @@ internal fun CapsuleTile(e: IslandEvent, size: Dp, accent: Color, tones: CookieT
 
 @Composable
 private fun TileGlyph(icon: ImageVector, tint: Color, size: Dp) =
-    Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.55f))
+    Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.6f))
 
-/** The name or time, fading out at the right edge instead of an ellipsis. */
+/** Samsung: the song title or app name fading out at the edge, or a white live time. */
 @Composable
 private fun FadingLabel(e: IslandEvent, tones: CookieTones) {
+    val wall = capsuleTicking()
     val text: String? = when (e) {
         is IslandEvent.PromotedOngoing -> if (isNav(e)) null else e.appName.ifBlank { e.title }
         is IslandEvent.Media -> e.track
         else -> null
     }
-    if (e is IslandEvent.Media) { EqBars(e.isPlaying, Modifier.height(16.dp), accentOf(e, tones)); return }
+    val clock: String? = when (e) {
+        is IslandEvent.Timer -> capsuleClock(e.endTimeMs - wall)
+        is IslandEvent.Stopwatch -> capsuleClock(wall - e.startTimeMs)
+        is IslandEvent.Call -> capsuleClock(wall - e.callStartTimeMs)
+        is IslandEvent.AudioRecording -> capsuleClock(wall - e.startTimeMs - e.pausedDurationMs)
+        is IslandEvent.Charging -> "${e.level}%"
+        else -> null
+    }
+    if (clock != null) {
+        Text(clock, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+        return
+    }
     if (text == null) { Right(e, tones); return }
     Text(
         text,
         color = Color.White,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Clip,
@@ -371,7 +385,7 @@ private fun Modifier.capsuleGestures(onTap: () -> Unit, onLong: () -> Unit, onSw
 
 /** How wide each side of the capsule wants to be (before the 75% default width). */
 private fun capsuleSide(e: IslandEvent): Dp = when (e) {
-    is IslandEvent.Media -> 40.dp
+    is IslandEvent.Media -> 68.dp   // Samsung's wide album-art tile
     is IslandEvent.Call, is IslandEvent.Timer, is IslandEvent.Stopwatch, is IslandEvent.AudioRecording -> 56.dp
     is IslandEvent.PromotedOngoing -> 58.dp
     else -> 46.dp

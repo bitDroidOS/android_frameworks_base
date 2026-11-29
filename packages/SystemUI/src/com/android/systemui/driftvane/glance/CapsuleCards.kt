@@ -72,100 +72,36 @@ internal fun Modifier.capsuleCardBackground(accent: Color): Modifier = this
         )
     )
 
-/** Music: art, title, artist, open-app button, a thin seek bar with times, and big controls. */
+/** Music: Samsung's One UI player (same code as The Capsule Island app). */
 @Composable
 internal fun CapsuleMediaCard(repo: DriftGlanceRepository, m: IslandEvent.Media, accent: Color, onTouch: () -> Unit) {
+    val ctx = LocalContext.current
     val art = rememberArt(m.albumArt)
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).background(accent.copy(alpha = 0.3f))
-                    .clickable(remember { MutableInteractionSource() }, indication = null) {
-                        repo.openMusic(); DriftGlanceBarPanel.dismiss()
-                    },
-            ) {
-                if (art != null) Image(art, null, Modifier.size(62.dp), contentScale = ContentScale.Crop)
-            }
-            Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                Text(m.track, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (m.artist.isNotBlank()) Text(m.artist, color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(
-                Modifier.align(Alignment.Top).size(32.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1C1C22))
-                    .clickable { repo.openMusic(); DriftGlanceBarPanel.dismiss() },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, "Open app", tint = Color.White, modifier = Modifier.size(16.dp)) }
-        }
-        CapsuleSongProgress(repo, m, onTouch)
-        Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CapsulePlainButton(Icons.Filled.SkipPrevious) { onTouch(); repo.skipPrev() }
-            Box(
-                Modifier.size(62.dp).clip(CircleShape).background(Color.White)
-                    .clickable { onTouch(); repo.togglePlayPause() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(if (m.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null,
-                    tint = Color.Black, modifier = Modifier.size(32.dp))
-            }
-            CapsulePlainButton(Icons.Filled.SkipNext) { onTouch(); repo.skipNext() }
-        }
-    }
-}
-
-@Composable
-private fun CapsulePlainButton(icon: ImageVector, onClick: () -> Unit) {
-    Box(
-        Modifier.size(52.dp).clip(CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
-}
-
-/** Thin white bar with a dot and the times under it. Drag it to seek. */
-@Composable
-private fun CapsuleSongProgress(repo: DriftGlanceRepository, m: IslandEvent.Media, onTouch: () -> Unit) {
-    if (m.duration <= 0L) return
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var device by remember { mutableStateOf(m.outputDeviceName.ifBlank { outputDeviceName(ctx) }) }
+    var liked by remember(m.track) { mutableStateOf(false) }
     LaunchedEffect(m.isPlaying, m.position) {
-        while (true) { now = SystemClock.elapsedRealtime(); delay(500) }
+        while (true) {
+            now = SystemClock.elapsedRealtime()
+            device = m.outputDeviceName.ifBlank { outputDeviceName(ctx) }
+            delay(500)
+        }
     }
     val pos = (if (m.isPlaying && m.positionUpdateTime > 0L)
         m.position + ((now - m.positionUpdateTime) * m.playbackSpeed).toLong() else m.position)
-        .coerceIn(0L, m.duration)
-    var dragging by remember { mutableStateOf(false) }
-    var dragFrac by remember { mutableFloatStateOf(0f) }
-    val frac = if (dragging) dragFrac else (pos.toFloat() / m.duration).coerceIn(0f, 1f)
-    Column(Modifier.padding(top = 18.dp)) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().height(14.dp).pointerInput(m.duration) {
-                val w = size.width.toFloat().coerceAtLeast(1f)
-                detectHorizontalDragGestures(
-                    onDragStart = { o -> dragging = true; dragFrac = (o.x / w).coerceIn(0f, 1f); onTouch() },
-                    onDragEnd = { repo.seekTo((dragFrac * m.duration).toLong()); dragging = false },
-                    onDragCancel = { dragging = false },
-                ) { ch, dx -> ch.consume(); dragFrac = (dragFrac + dx / w).coerceIn(0f, 1f) }
-            },
-        ) {
-            val w = maxWidth
-            Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(5.dp)
-                .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)))
-            Box(Modifier.align(Alignment.CenterStart).width(w * frac).height(5.dp)
-                .clip(RoundedCornerShape(50)).background(Color.White))
-            Box(Modifier.align(Alignment.CenterStart).offset(x = (w - 12.dp) * frac).size(12.dp)
-                .clip(CircleShape).background(Color.White))
-        }
-        val shownPos = if (dragging) (dragFrac * m.duration).toLong() else pos
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text(capsuleClock(shownPos), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text("-" + capsuleClock(m.duration - shownPos), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
-        }
-    }
+        .coerceIn(0L, m.duration.coerceAtLeast(0L))
+    SamsungPlayer(
+        art = art, title = m.track, artist = m.artist, playing = m.isPlaying,
+        positionMs = pos, durationMs = m.duration, accent = accent, deviceName = device, liked = liked,
+        onSeek = { repo.seekTo(it) },
+        onPrev = { repo.skipPrev() },
+        onToggle = { repo.togglePlayPause() },
+        onNext = { repo.skipNext() },
+        onLike = { liked = !liked },
+        onOutput = { DriftGlanceBarPanel.dismiss(); openOutputSwitcher(ctx) },
+        onOpen = { repo.openMusic(); DriftGlanceBarPanel.dismiss() },
+        onTouch = onTouch,
+    )
 }
 
 /**
@@ -189,8 +125,8 @@ internal fun CapsuleInfoCard(e: IslandEvent, accent: Color, tones: CookieTones) 
         is IslandEvent.Charging -> (if (e.isWireless) "Charging wirelessly" else "Charging") to (e.timeRemaining ?: "")
         else -> "" to ""
     }
-    Column(
-        Modifier.clickable(remember { MutableInteractionSource() }, indication = null) {
+    SamsungCard(null, accent) { Column(
+        Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null) {
             openCard(context, e); DriftGlanceBarPanel.dismiss()
         },
     ) {
@@ -235,7 +171,7 @@ internal fun CapsuleInfoCard(e: IslandEvent, accent: Color, tones: CookieTones) 
         }
         Text("Tap to open", color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-    }
+    } }
 }
 
 /** The app behind the card; timers and alarms open the clock, charging opens Battery. */
@@ -256,16 +192,16 @@ private fun openCard(context: android.content.Context, e: IslandEvent) {
 }
 
 @Composable
-private fun capsuleTicking(): Long {
+internal fun capsuleTicking(): Long {
     var t by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { t = System.currentTimeMillis(); delay(500) } }
     return t
 }
 
-private fun capsuleClock(ms: Long): String {
+internal fun capsuleClock(ms: Long): String {
     val s = (ms.coerceAtLeast(0L) / 1000)
     val h = s / 3600
     val m = (s % 3600) / 60
     val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
 }
