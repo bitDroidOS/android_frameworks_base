@@ -1,5 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-FileCopyrightText: bitDroid
-     SPDX-License-Identifier: Apache-2.0 -->
-<!-- bitDroid: cookie instead of a circle -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/bitdroid_power_cookie" />
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/bitdroid_glass_tile" />

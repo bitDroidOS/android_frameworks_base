@@ -355,9 +355,10 @@ private fun VolumeSlider(
  *  your accent fills from the bottom with a light-to-bright accent gradient. */
 @Composable
 private fun AuroraTrack(fraction: Float) {
-    val top = bloomVolTone(android.R.color.system_accent1_100, 0xFFEADDFF)
-    val bottom = bloomVolTone(android.R.color.system_accent1_300, 0xFFB69DF8)
-    val empty = bloomVolTone(android.R.color.system_accent1_100, 0xFFEADDFF).copy(alpha = 0.13f)
+    // bitDroid 2: a white fill in a see-through glass track
+    val top = androidx.compose.ui.graphics.Color.White
+    val bottom = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.88f)
+    val empty = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)
     val shown by androidx.compose.animation.core.animateFloatAsState(
         fraction, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 900f), label = "bloomVol")
     Canvas(modifier = Modifier.fillMaxSize()) {

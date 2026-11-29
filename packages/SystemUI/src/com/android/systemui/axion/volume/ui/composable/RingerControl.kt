@@ -104,7 +104,7 @@ fun AuroraRingerButton(
             .size(AuroraRingerSize)
             .graphicsLayer { this.alpha = bubbleAlpha }
             .clip(BloomScallop) // bitDroid: Material You scalloped cookie
-            .background(bloomVolTone(android.R.color.system_accent1_200, 0xFFD0BCFF))
+            .background(androidx.compose.ui.graphics.Color.White)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -117,7 +117,7 @@ fun AuroraRingerButton(
                 painter = painterResource(mode.iconRes),
                 contentDescription = mode.label,
                 modifier = Modifier.size(SliderIconSize + 2.dp),
-                tint = bloomVolTone(android.R.color.system_accent1_900, 0xFF21005D),
+                tint = androidx.compose.ui.graphics.Color.Black,
             )
         }
     }

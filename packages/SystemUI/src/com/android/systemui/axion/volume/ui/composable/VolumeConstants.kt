@@ -76,16 +76,17 @@ internal fun bloomVolTone(id: Int, fallback: Long): androidx.compose.ui.graphics
     }
 }
 
+// bitDroid 2: dark glass over whatever is behind, a hairline white edge, white content
 @Composable
-internal fun bloomVolPanel() = bloomVolTone(android.R.color.system_accent2_900, 0xFF1D192B).copy(alpha = 0.95f)
+internal fun bloomVolPanel() = androidx.compose.ui.graphics.Color(0xFF12101E).copy(alpha = 0.74f)
 
 @Composable
 internal fun bloomVolRim() = androidx.compose.ui.graphics.Brush.verticalGradient(
     listOf(
-        bloomVolTone(android.R.color.system_accent1_200, 0xFFD0BCFF).copy(alpha = 0.45f),
-        bloomVolTone(android.R.color.system_accent1_200, 0xFFD0BCFF).copy(alpha = 0.06f),
+        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f),
+        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f),
     )
 )
 
 @Composable
-internal fun bloomVolContent() = bloomVolTone(android.R.color.system_accent1_100, 0xFFEADDFF)
+internal fun bloomVolContent() = androidx.compose.ui.graphics.Color.White

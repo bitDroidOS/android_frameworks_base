@@ -196,6 +196,25 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         }
     }
 
+    // bitDroid 2 frosted shade (Settings.System "bitdroid_glass_shade", 1 = on, default)
+    private static final float BIT_GLASS_ALPHA = 0.6f;
+    private boolean mBitGlass = true;
+    private long mBitGlassRead = 0L;
+
+    private boolean bitGlassShade() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - mBitGlassRead > 2000L) {
+            mBitGlassRead = now;
+            try {
+                mBitGlass = android.provider.Settings.System.getInt(
+                        mContext.getContentResolver(), "bitdroid_glass_shade", 1) == 1;
+            } catch (Throwable t) {
+                mBitGlass = false;
+            }
+        }
+        return mBitGlass;
+    }
+
     private float getDefaultScrimAlpha() {
         return getDefaultScrimAlpha(false);
     }
@@ -1088,6 +1107,12 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                 }
                 mBehindTint = mState.getBehindTint();
                 mInFrontAlpha = 0;
+                // bitDroid 2: frosted shade. The window behind is already blurred while the shade
+                // is open; a lighter scrim lets that blur (your wallpaper / app) show through.
+                if (mState == ScrimState.UNLOCKED && bitGlassShade() && isBlurCurrentlySupported()) {
+                    mBehindAlpha *= BIT_GLASS_ALPHA;
+                    mNotificationsAlpha *= BIT_GLASS_ALPHA;
+                }
             }
 
             if ((mState == ScrimState.DREAMING || mState == ScrimState.GLANCEABLE_HUB_OVER_DREAM)
