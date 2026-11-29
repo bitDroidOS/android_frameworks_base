@@ -182,6 +182,16 @@ fun AxionVolumeDialogContent(
         }
     }
 
+    // bitDroid: one of the bitDroid volume panels instead (Enhancements › Volume panel)
+    val bitCtx = androidx.compose.ui.platform.LocalContext.current
+    val bitStyle = remember(isVisible) { BitVolume.style(bitCtx) }
+    if (bitStyle != 0) {
+        Box(Modifier.graphicsLayer { alpha = if (visibilityProgress > 0f) 1f else 0f }) {
+            BitVolumePanel(bitStyle, viewModel, uiState, visibilityProgress)
+        }
+        return
+    }
+
     val sliderItems by viewModel.sliderItems.collectAsStateWithLifecycle()
     val currStreamCount by viewModel.currStreamCount.collectAsStateWithLifecycle()
     val edgeAlignment = if (isLeft) Alignment.CenterStart else Alignment.CenterEnd
