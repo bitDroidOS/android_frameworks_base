@@ -125,7 +125,7 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
         bloomShape = g("bitdroid_clock_shape", 0)
         bloomSpeed = g("bitdroid_clock_speed", 1)
         bloomColor = g("bitdroid_clock_color", 0)
-        bitClockStyle = (pickedBitStyle ?: g("bitdroid_clock_style", 2)).coerceIn(0, BitClockStyles.COUNT)
+        bitClockStyle = (pickedBitStyle ?: g("bitdroid_clock_style", 7)).coerceIn(0, BitClockStyles.COUNT)
     }
 
     private fun drawBloomCookie(canvas: Canvas) {

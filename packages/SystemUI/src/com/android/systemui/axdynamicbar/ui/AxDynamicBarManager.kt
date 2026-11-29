@@ -21,6 +21,8 @@ constructor(
         DriftBootTick.onSystemUiStart(context)
         // DriftVaneOS: "Restart SystemUI" button in DriftVane Enhancements
         com.android.systemui.driftvane.DriftSystemUiRestart.register(context)
+        // bitDroid: every bitDroid app can install its own updates
+        com.android.systemui.driftvane.BitAppUpdates.grant(context)
         viewModel.interactor.init()
         expandedPanel.init()
     }

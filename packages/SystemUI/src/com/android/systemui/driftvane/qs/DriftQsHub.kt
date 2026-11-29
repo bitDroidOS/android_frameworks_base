@@ -223,11 +223,15 @@ private fun HubSlider(
     val done by rememberUpdatedState(onDone)
     val shape = RoundedCornerShape(28.dp)
     val tones = hubTones()
+    val hostView = androidx.compose.ui.platform.LocalView.current
     BoxWithConstraints(
         modifier.clip(shape).background(tones.surface)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    // bitDroid: while a finger is on the slider, the shade must not take the
+                    // gesture (expand Quick Settings, scroll the notifications or close)
+                    hostView.parent?.requestDisallowInterceptTouchEvent(true)
                     fun at(y: Float) = (1f - y / size.height).coerceIn(0f, 1f)
                     var v = at(down.position.y)
                     change(v)
@@ -241,6 +245,7 @@ private fun HubSlider(
                         p.consume()
                     }
                     done(v)
+                    hostView.parent?.requestDisallowInterceptTouchEvent(false)
                 }
             }
     ) {

@@ -136,12 +136,29 @@ constructor(
     private val nonBiometricRevealEffect: Flow<LightRevealEffect> =
         powerRepository.wakefulness.flatMapLatest { wakefulnessModel ->
             when {
+                // bitDroid: the screen shrinks into the camera island when it turns off and grows
+                // back out of it when it turns on (Settings.System "bitdroid_island_reveal")
+                bitIslandReveal() && !wakefulnessModel.isAwakeFrom(TAP) -> flowOf(islandRevealEffect())
                 wakefulnessModel.isAwakeOrAsleepFrom(WakeSleepReason.POWER_BUTTON) ->
                     powerButtonRevealEffect
                 wakefulnessModel.isAwakeFrom(TAP) -> tapRevealEffect
                 else -> flowOf(LiftReveal)
             }
         }
+
+    private fun bitIslandReveal(): Boolean = runCatching {
+        android.provider.Settings.System.getInt(context.contentResolver, "bitdroid_island_reveal", 1) == 1
+    }.getOrDefault(false)
+
+    /** A circle centered on the front camera (the island), so the screen opens from it. */
+    private fun islandRevealEffect(): LightRevealEffect {
+        val display = context.display ?: return LiftReveal
+        val d = context.resources.displayMetrics.density
+        val rect = display.cutout?.boundingRectTop?.takeIf { !it.isEmpty }
+        val x = rect?.centerX() ?: (display.width / 2)
+        val y = rect?.centerY() ?: (26 * d).toInt()
+        return constructCircleRevealFromPoint(Point(x, y))
+    }
 
     private val revealAmountAnimator = ValueAnimator.ofFloat(0f, 1f)
 

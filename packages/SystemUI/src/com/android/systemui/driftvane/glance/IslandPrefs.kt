@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.LocalContext
  *   bitdroid_island_y  vertical offset, ×0.1 dp   (default 0)
  *   bitdroid_island_popup  card background: 0 black, 1 blur, 2 Bloom (default 0)
  *   bitdroid_island_style  0 Bloom (split), 1 Capsule (default 1)
- *   bitdroid_island_outline  1 = app-color border on the Capsule island and its cards (default 0)
+ *   bitdroid_island_outline  1 = app-color border on the Capsule island and its cards (default 1)
  */
 data class IslandLook(val w: Float, val h: Float, val xDp: Float, val yDp: Float, val popup: Int, val style: Int = 1, val outline: Boolean = false)
 
@@ -45,7 +45,7 @@ object IslandPrefs {
             yDp = i(Y, 0).coerceIn(-300, 300) / 10f,
             popup = i(POPUP, 0).coerceIn(0, 2),
             style = i(STYLE, 1).coerceIn(0, 1),
-            outline = i(OUTLINE, 0) == 1,
+            outline = i(OUTLINE, 1) == 1,
         )
     }
 }

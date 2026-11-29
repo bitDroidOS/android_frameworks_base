@@ -228,6 +228,8 @@
 
     <!-- Block notifications inline notifications -->
     <uses-permission android:name="android.permission.UPDATE_APP_OPS_STATS" />
+    <!-- bitDroid: turn on "Install unknown apps" for bitDroid apps so their in-app updates work -->
+    <uses-permission android:name="android.permission.MANAGE_APP_OPS_MODES" />
 
     <!-- Access battery information -->
     <uses-permission android:name="android.permission.BATTERY_STATS" />

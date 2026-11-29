@@ -120,7 +120,7 @@ private val SheetBg = Color(0xFF0B0B0D)
 val DriftGlanceStackMaxHeight = 56.dp
 
 @Composable
-fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier) {
+fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier, flowLayout: Boolean = false) {
     val show by repo.canShow.collectAsStateWithLifecycle()
     val expanded by repo.playerExpanded.collectAsStateWithLifecycle()
     val media by repo.media.mediaEvent.collectAsStateWithLifecycle()
@@ -188,6 +188,13 @@ fun DriftGlanceStack(repo: DriftGlanceRepository, modifier: Modifier = Modifier)
         val m = media
         when {
             st == 1 -> ChargingPill(battery, Modifier.fillMaxSize())
+            // bitDroid lock layout: the full Samsung player card right on the lock screen
+            st == 2 && m != null && m.track.isNotBlank() && flowLayout -> {
+                val ct = cookieTones()
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    CapsuleMediaCard(repo, m, accentOf(m, ct)) {}
+                }
+            }
             st == 2 && m != null && m.track.isNotBlank() -> MiniPlayer(
                 media = m,
                 enabled = show,
