@@ -109,6 +109,7 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
     private var bloomShape = 0
     private var bloomSpeed = 1
     private var bloomColor = 0
+    private var bitClockStyle = 0
     private var bloomRead = 0L
 
     private fun readBloomPrefs() {
@@ -120,6 +121,7 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
         bloomShape = g("bitdroid_clock_shape", 0)
         bloomSpeed = g("bitdroid_clock_speed", 1)
         bloomColor = g("bitdroid_clock_color", 0)
+        bitClockStyle = g("bitdroid_clock_style", 0).coerceIn(0, BitClockStyles.COUNT)
     }
 
     private fun drawBloomCookie(canvas: Canvas) {
@@ -162,6 +164,19 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
 
     override fun onDraw(canvas: Canvas) {
         logger.onDraw()
+        readBloomPrefs()
+        // bitDroid clock styles: draw our own clock in place of the digits
+        if (bitClockStyle != 0) {
+            runCatching {
+                BitClockStyles.draw(canvas, context, bitClockStyle, width.toFloat(), height.toFloat(),
+                    bloomDozing, android.text.format.DateFormat.is24HourFormat(context))
+            }
+            if (isAttachedToWindow && isShown && !bloomDozing) {
+                // the minute tick redraws us (refreshTime); this is, except for blinking styles; settings changes show within ~2s
+                postInvalidateDelayed(if (BitClockStyles.animated(bitClockStyle)) 600L else 2000L)
+            }
+            return
+        }
         drawBloomCookie(canvas)
         children.forEach { child ->
             canvas.withSave {
@@ -174,6 +189,7 @@ class FlexClockViewGroup(clockCtx: FlexClockContext) :
 
     override fun refreshTime() {
         logger.refreshTime()
+        if (bitClockStyle != 0) invalidate()
         children.forEach { textView -> textView.refreshText() }
     }
 
