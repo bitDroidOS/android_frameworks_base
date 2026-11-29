@@ -148,9 +148,19 @@ public class ToastUI implements
             // Set as trusted overlay so touches can pass through toasts
             mPresenter.getLayoutParams().setTrustedOverlay();
             mToastLogger.logOnShowToast(uid, packageName, text.toString(), token.toString());
-            mPresenter.show(mToast.getView(), token, windowToken, duration, mToast.getGravity(),
-                    mToast.getXOffset(), mToast.getYOffset(), mToast.getHorizontalMargin(),
-                    mToast.getVerticalMargin(), mCallback, mToast.hasCustomAnimation());
+            if (com.android.systemui.driftvane.BitIslandToast.enabled(mContext)) {
+                // bitDroid 2: the toast drops from the island as a black pill
+                mPresenter.show(com.android.systemui.driftvane.BitIslandToast.view(
+                                displayContext, text, packageName),
+                        token, windowToken, duration,
+                        com.android.systemui.driftvane.BitIslandToast.gravity(), 0,
+                        com.android.systemui.driftvane.BitIslandToast.yOffset(displayContext),
+                        0f, 0f, mCallback, false);
+            } else {
+                mPresenter.show(mToast.getView(), token, windowToken, duration, mToast.getGravity(),
+                        mToast.getXOffset(), mToast.getYOffset(), mToast.getHorizontalMargin(),
+                        mToast.getVerticalMargin(), mCallback, mToast.hasCustomAnimation());
+            }
         };
 
         if (mToastOutAnimatorListener != null) {
