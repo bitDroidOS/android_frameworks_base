@@ -420,6 +420,18 @@ constructor(
                     return
                 }
 
+                // bitDroid Live Activities for any app: rides, food, deliveries and anything with a
+                // running clock (workouts, parking, ride ETAs) go on the island even when the app
+                // never asked for a "live update"
+                if (sbn.isOngoing && ("promoted_ongoing" !in disabledTypes) &&
+                    (BIT_LIVE_PACKAGES.any { pkg.startsWith(it) } ||
+                        extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) ||
+                        sbn.notification?.category == Notification.CATEGORY_TRANSPORT && pkg !in SUPPRESSED_PACKAGES &&
+                            sbn.notification?.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) != true)) {
+                    handlePromotedOngoing(sbn, extras, pkg)
+                    return
+                }
+
                 val indeterminate = extras.getBoolean("android.progressIndeterminate", false)
                 val progressRaw = extras.getInt("android.progress", -1)
                 val progressMax = extras.getInt("android.progressMax", 0)
@@ -1273,6 +1285,20 @@ constructor(
 }
 
 private fun Bundle.getText(key: String): String? = getCharSequence(key)?.toString()
+
+/** bitDroid: apps whose ongoing notifications are live activities (rides, food, deliveries, sports). */
+
+val BIT_LIVE_PACKAGES = listOf(
+
+    "com.ubercab", "me.lyft", "com.dd.doordash", "com.grubhub", "com.instacart",
+
+    "com.amazon.mShop", "com.fedex", "com.ups", "com.usps", "com.postmates",
+
+    "com.espn", "com.fivemobile.thescore", "com.yahoo.mobile.client.android.sportacular",
+
+    "com.starbucks", "com.mcdonalds", "com.chipotle", "com.dominos", "com.tmobile.tuesdays",
+
+)
 
 private val NAV_PACKAGES = listOf(
     "com.google.android.apps.maps", "com.waze", "com.cashhwocky.bitmaps", "com.bitdroid.maps",

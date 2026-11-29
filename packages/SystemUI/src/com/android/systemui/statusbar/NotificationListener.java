@@ -146,6 +146,12 @@ public class NotificationListener extends NotificationListenerWithPlugins implem
         } catch (Throwable t) {
             Log.w(TAG, "edge bloom", t);
         }
+        // bitDroid: new messages drop out of the island with Reply
+        try {
+            com.android.systemui.driftvane.BitIslandMessages.onPosted(mContext, sbn);
+        } catch (Throwable t) {
+            Log.w(TAG, "island messages", t);
+        }
         String key = sbn.getKey();
         if (!isKeyInRankingMap(key, rankingMap)) {
             Log.wtf(TAG, "Got bad rankingMap in onNotificationPosted for "
