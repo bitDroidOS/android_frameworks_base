@@ -44,7 +44,9 @@ private var showing: View? = null
 fun edgeBloomOnPosted(context: Context, sbn: StatusBarNotification?) {
     sbn ?: return
     val n = sbn.notification ?: return
-    if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE or
+    // Edge Lighting 2.0: incoming calls glow too (they're "ongoing", but they're news)
+    val isCall = n.category == Notification.CATEGORY_CALL && n.fullScreenIntent != null
+    if (!isCall && n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE or
             Notification.FLAG_GROUP_SUMMARY) != 0) return
     if (n.category == Notification.CATEGORY_PROGRESS || n.category == Notification.CATEGORY_TRANSPORT) return
     // only brand new notifications, not updates of the same one
@@ -59,7 +61,10 @@ fun edgeBloomOnPosted(context: Context, sbn: StatusBarNotification?) {
         nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return
     val pm = context.getSystemService(PowerManager::class.java)
     if (pm?.isInteractive != true) return
-    val color = n.color.takeIf { it != Notification.COLOR_DEFAULT && Color.alpha(it) > 0 }
+    // the app's own color: its icon's strongest color first (WhatsApp green, Snapchat yellow),
+    // then the notification's accent, then Material You
+    val color = appIconColor(context, sbn.packageName)
+        ?: n.color.takeIf { it != Notification.COLOR_DEFAULT && Color.alpha(it) > 0 }
         ?: runCatching { context.getColor(android.R.color.system_accent1_300) }.getOrDefault(0xFFB69DF8.toInt())
     main.post { show(context, color) }
 }
@@ -163,4 +168,25 @@ private class EdgeView(context: Context, private val color: Int) : View(context)
         val a = PI.toFloat() + d / r
         return P(rc.left + r + r * cos(a), rc.top + r + r * sin(a), cos(a), sin(a))
     }
+}
+
+
+private val iconColors = HashMap<String, Int?>()
+
+/** The most colorful pixel of the app's icon (cached per app). */
+private fun appIconColor(context: Context, pkg: String): Int? = iconColors.getOrPut(pkg) {
+    runCatching {
+        val d = context.packageManager.getApplicationIcon(pkg)
+        val b = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 24, 24); d.draw(android.graphics.Canvas(b))
+        val hsv = FloatArray(3); var best = 0; var score = -1f
+        for (y in 0 until 24) for (x in 0 until 24) {
+            val p = b.getPixel(x, y)
+            if (Color.alpha(p) < 200) continue
+            Color.colorToHSV(p, hsv)
+            val sc = hsv[1] * hsv[2]
+            if (sc > score) { score = sc; best = p }
+        }
+        if (score < 0.2f) null else best
+    }.getOrNull()
 }

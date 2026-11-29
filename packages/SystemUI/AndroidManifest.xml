@@ -912,6 +912,18 @@
             </intent-filter>
         </service>
 
+        <!-- bitDroid StandBy: big clock + battery + music while charging (screen saver) -->
+        <service
+            android:name=".driftvane.BitStandByDream"
+            android:exported="true"
+            android:label="bitDroid StandBy"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".keyguard.KeyguardService"
             android:permission="android.permission.CONTROL_KEYGUARD"
