@@ -114,16 +114,17 @@ internal fun CapsuleIsland(
     LaunchedEffect(n, idx) { if (n > 1) { delay(6000); dir = 1; idx = (idx + 1).mod(n) } }
 
     val cutRect = remember(view) { view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull { it.top == 0 } }
-    val islandH = remember(cutRect, look.h) {
-        val camDp = (cutRect?.let { minOf(it.width(), it.height()) } ?: (26 * d).toInt()) / d
-        ((camDp + 7f).coerceIn(31f, 37f) * look.h).dp
-    }
+    // same sizing as The Capsule Island app: hugs the camera, 105% tall and 75% wide at the
+    // default settings (your Width/Height sliders scale from there)
+    val camDp = remember(cutRect) { (cutRect?.let { minOf(it.width(), it.height()) } ?: (26 * d).toInt()) / d }
+    val islandH = ((camDp + 6f).coerceIn(28f, 36f) * 1.05f * look.h).dp
+    val capGap = (camDp + 4f).dp
     var shiftY by remember { mutableFloatStateOf(0f) }
     var centerX by remember { mutableFloatStateOf(0f) }
 
     val accent by animateColorAsState(accentOf(e, tones), tween(380), label = "capsuleAccent")
     // never wider than the room between the clock and the status icons
-    val side = minOf(maxOf(wantedSide(e), 48.dp) * look.w, sideMax)
+    val side = minOf(capsuleSide(e) * (0.75f * look.w), sideMax)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Bracket(visible = n > 1, left = true, h = islandH, onTap = { step(-1) })
@@ -163,13 +164,13 @@ internal fun CapsuleIsland(
                 },
                 label = "capsule",
             ) { ev ->
-                Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // the app's tile, filling the left end of the capsule
+                Row(Modifier.padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // the app's tile, a small rounded square at the left end
                     Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
                         Tile(ev, islandH - 10.dp, accentOf(ev, tones), tones)
                     }
-                    Spacer(Modifier.width(gap))
-                    Box(Modifier.width(side).padding(end = 10.dp), contentAlignment = Alignment.CenterEnd) {
+                    Spacer(Modifier.width(capGap))
+                    Box(Modifier.width(side).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
                         FadingLabel(ev, tones)
                     }
                 }
@@ -352,3 +353,12 @@ private fun Modifier.capsuleGestures(onTap: () -> Unit, onLong: () -> Unit, onSw
             }
         }
     }
+
+
+/** How wide each side of the capsule wants to be (before the 75% default width). */
+private fun capsuleSide(e: IslandEvent): Dp = when (e) {
+    is IslandEvent.Media -> 40.dp
+    is IslandEvent.Call, is IslandEvent.Timer, is IslandEvent.Stopwatch, is IslandEvent.AudioRecording -> 56.dp
+    is IslandEvent.PromotedOngoing -> 58.dp
+    else -> 46.dp
+}
