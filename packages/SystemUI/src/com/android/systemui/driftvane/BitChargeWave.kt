@@ -37,6 +37,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.sin
@@ -54,7 +58,7 @@ object BitChargeWave {
     @JvmStatic
     fun isEnabled(context: Context): Boolean =
         try {
-            Settings.Secure.getInt(context.contentResolver, KEY, 0) == 1
+            Settings.Secure.getInt(context.contentResolver, KEY, 0) != 0
         } catch (e: Exception) {
             false
         }
@@ -68,7 +72,16 @@ object BitChargeWave {
             val bm = context.getSystemService(BatteryManager::class.java)
             val lvl = if (level in 0..100) level else (bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0)
             val full = runCatching { bm?.computeChargeTimeRemaining() ?: -1L }.getOrDefault(-1L)
-            o.show { Wave(lvl, full) { main.post { o.remove(); if (overlay === o) overlay = null } } }
+            // 1 = liquid wave, 2 = bitDroid charging ring (full-by time + watts)
+            val style = runCatching { Settings.Secure.getInt(context.contentResolver, KEY, 0) }.getOrDefault(1)
+            val watts = runCatching {
+                val ua = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+                val mv = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                    ?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+                kotlin.math.abs(ua / 1_000_000.0 * (mv / 1000.0))
+            }.getOrDefault(0.0)
+            val done = { main.post { o.remove(); if (overlay === o) overlay = null }; Unit }
+            o.show { if (style == 2) Ring(lvl, full, watts, done) else Wave(lvl, full, done) }
         }
     }
 
@@ -160,5 +173,45 @@ object BitChargeWave {
     private fun fmt(ms: Long): String {
         val min = (ms / 60000L).coerceAtLeast(1L)
         return if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+    }
+}
+
+
+/** bitDroid charging ring: a ring fills to your level, with "full by" and the charging speed. */
+@Composable
+private fun Ring(level: Int, msToFull: Long, watts: Double, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val green = Color(0xFF6DD58C)
+    val fill = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        launch { fade.animateTo(1f, tween(220)) }
+        fill.animateTo(level.coerceIn(0, 100) / 100f, spring(dampingRatio = 0.8f, stiffness = 60f))
+        delay(1500)
+        fade.animateTo(0f, tween(420))
+        onDone()
+    }
+    val fullBy = if (msToFull > 0) {
+        val fmt = if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+        "Full by " + java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + msToFull))
+    } else if (level >= 100) "Charged" else "Charging"
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color.Black.copy(alpha = 0.82f)),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 22.dp.toPx()
+                drawArc(green.copy(alpha = 0.18f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                drawArc(green, -90f, 360f * fill.value, false,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.Text("${(fill.value * 100).toInt()}%", color = Color.White,
+                    fontSize = 64.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                androidx.compose.material3.Text(fullBy, color = green, fontSize = 18.sp)
+            }
+        }
+        if (watts >= 1.0) androidx.compose.material3.Text("⚡ ${watts.toInt()} W",
+            color = green.copy(alpha = 0.8f), fontSize = 18.sp,
+            modifier = Modifier.padding(top = 340.dp))
     }
 }
