@@ -258,16 +258,26 @@ object DriftGlanceBarPanel {
         }
         val actKey by activityKey
         val lives by IslandLive.events.collectAsStateWithLifecycle()
-        val act = actKey?.let { k -> lives.firstOrNull { it is com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing && it.sbn.key == k } }
-            as? com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing
+        // any island activity, by its key (Capsule style opens a card for all of them)
+        val act = actKey?.let { k -> lives.firstOrNull {
+            keyOf(it) == k || (it is com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing && it.sbn.key == k)
+        } }
         // nothing to show any more: close
         LaunchedEffect(media, act, actKey) { if ((actKey == null && media == null) || (actKey != null && act == null)) dismiss() }
 
         var dragY by remember { mutableFloatStateOf(0f) }
         val ct = cookieTones()
-        val popupStyle = rememberIslandLook().popup
+        val look = rememberIslandLook()
+        val popupStyle = look.popup
+        // Capsule island: the exact cards from The Capsule Island app
+        val capsule = look.style == 1
         val m = media
         if (actKey == null && m == null) return
+        val capAccent = when {
+            act != null -> accentOf(act, ct)
+            m != null -> accentOf(m, ct)
+            else -> ct.primary
+        }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -277,7 +287,7 @@ object DriftGlanceBarPanel {
         ) {
             Column(
                 Modifier
-                    .widthIn(max = 460.dp)
+                    .widthIn(max = if (capsule) 340.dp else 460.dp)
                     .fillMaxWidth()
                     .graphicsLayer {
                         transformOrigin = TransformOrigin(originFraction, 0f)
@@ -298,9 +308,11 @@ object DriftGlanceBarPanel {
                     }
                     // the island's own black, Bloom inside (or frosted / Bloom-tinted, from
                     // Enhancements › Island › Popup background)
-                    .clip(RoundedCornerShape(42.dp))
+                    .clip(RoundedCornerShape(if (capsule) 34.dp else 42.dp))
                     .then(
-                        when (popupStyle) {
+                        if (capsule) Modifier.capsuleCardBackground(capAccent)
+                            .then(if (look.outline) Modifier.border(1.5.dp, capAccent, RoundedCornerShape(34.dp)) else Modifier)
+                        else when (popupStyle) {
                             1 -> Modifier.background(Color.Black.copy(alpha = 0.55f))
                             2 -> Modifier.background(
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -310,10 +322,19 @@ object DriftGlanceBarPanel {
                             else -> Modifier.background(Color.Black)
                         }
                     )
-                    .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
+                    .then(
+                        if (capsule) Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)
+                        else Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp)
+                    ),
             ) {
-              if (act != null) {
+              if (capsule && act != null) {
+                CapsuleInfoCard(act, capAccent, ct)
+              } else if (capsule && m != null) {
+                CapsuleMediaCard(repo, m, capAccent) { lastTouch = SystemClock.uptimeMillis() }
+              } else if (act is com.android.systemui.axdynamicbar.model.IslandEvent.PromotedOngoing) {
                 ActivityCard(act, ct)
+              } else if (act != null) {
+                // Bloom style never opens other activities here; nothing to show
               } else if (m != null) {
                 // Apple-style black, with the buttons and seek bar colored from the album art
                 val art = rememberArt(m.albumArt)

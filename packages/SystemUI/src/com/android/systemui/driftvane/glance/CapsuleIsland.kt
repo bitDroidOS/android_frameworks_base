@@ -142,10 +142,12 @@ internal fun CapsuleIsland(
                 }
                 .height(islandH)
                 .clip(RoundedCornerShape(50))
-                // plain black, no outline: blends into the camera like a real island
+                // plain black: blends into the camera like a real island. Optional app-color
+                // border from Enhancements › Island › Color border
                 .background(Color.Black)
+                .then(if (look.outline) Modifier.border(1.5.dp, accent, RoundedCornerShape(50)) else Modifier)
                 .capsuleGestures(
-                    onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapIsland(e, context, repo, centerX) },
+                    onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapCapsule(e, context, repo, centerX) },
                     onLong = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (e is IslandEvent.Media) repo?.openMusic() else open(context, e)
@@ -167,7 +169,7 @@ internal fun CapsuleIsland(
                 Row(Modifier.padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     // the app's tile, a small rounded square at the left end
                     Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
-                        Tile(ev, islandH - 10.dp, accentOf(ev, tones), tones)
+                        CapsuleTile(ev, islandH - 10.dp, accentOf(ev, tones), tones)
                     }
                     Spacer(Modifier.width(capGap))
                     Box(Modifier.width(side).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
@@ -177,6 +179,18 @@ internal fun CapsuleIsland(
             }
         }
         Bracket(visible = n > 1, left = false, h = islandH, onTap = { step(1) })
+    }
+}
+
+/**
+ * Like The Capsule Island app: one tap drops a card out of the island for everything (music
+ * player, download, timer, call, recording, charging); tap the card to open the app.
+ */
+private fun tapCapsule(e: IslandEvent, context: android.content.Context, repo: DriftGlanceRepository?, centerX: Float) {
+    when {
+        repo == null -> open(context, e)
+        e is IslandEvent.Media -> DriftGlanceBarPanel.toggle(context, repo, centerX)
+        else -> DriftGlanceBarPanel.toggleActivity(context, repo, keyOf(e), centerX)
     }
 }
 
@@ -207,7 +221,7 @@ private fun Bracket(visible: Boolean, left: Boolean, h: Dp, onTap: () -> Unit) {
 }
 
 @Composable
-private fun Tile(e: IslandEvent, size: Dp, accent: Color, tones: CookieTones) {
+internal fun CapsuleTile(e: IslandEvent, size: Dp, accent: Color, tones: CookieTones) {
     // a small rounded square (album art / app icon), not a stretched pill
     val box = Modifier.size(size).clip(RoundedCornerShape(size * 0.34f))
     when (e) {
@@ -280,7 +294,7 @@ private fun Modifier.drawWithContentCompat(brush: (Size) -> Brush): Modifier =
     }
 
 @Composable
-private fun accentOf(e: IslandEvent, tones: CookieTones): Color = when (e) {
+internal fun accentOf(e: IslandEvent, tones: CookieTones): Color = when (e) {
     is IslandEvent.Media -> artColor(rememberArt(e.albumArt)) ?: tones.primary
     is IslandEvent.PromotedOngoing -> iconColor(e.appIcon) ?: tones.primary
     is IslandEvent.Call -> Color(0xFF34A853)

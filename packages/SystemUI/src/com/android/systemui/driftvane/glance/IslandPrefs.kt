@@ -22,8 +22,9 @@ import androidx.compose.ui.platform.LocalContext
  *   bitdroid_island_y  vertical offset, ×0.1 dp   (default 0)
  *   bitdroid_island_popup  card background: 0 black, 1 blur, 2 Bloom (default 0)
  *   bitdroid_island_style  0 Bloom (split), 1 Capsule (default 1)
+ *   bitdroid_island_outline  1 = app-color border on the Capsule island and its cards (default 0)
  */
-data class IslandLook(val w: Float, val h: Float, val xDp: Float, val yDp: Float, val popup: Int, val style: Int = 1)
+data class IslandLook(val w: Float, val h: Float, val xDp: Float, val yDp: Float, val popup: Int, val style: Int = 1, val outline: Boolean = false)
 
 object IslandPrefs {
     const val W = "bitdroid_island_w"
@@ -32,6 +33,7 @@ object IslandPrefs {
     const val Y = "bitdroid_island_y"
     const val POPUP = "bitdroid_island_popup"
     const val STYLE = "bitdroid_island_style"
+    const val OUTLINE = "bitdroid_island_outline"
 
     fun read(ctx: Context): IslandLook {
         val cr = ctx.contentResolver
@@ -43,6 +45,7 @@ object IslandPrefs {
             yDp = i(Y, 0).coerceIn(-300, 300) / 10f,
             popup = i(POPUP, 0).coerceIn(0, 2),
             style = i(STYLE, 1).coerceIn(0, 1),
+            outline = i(OUTLINE, 0) == 1,
         )
     }
 }
@@ -56,7 +59,7 @@ fun rememberIslandLook(): IslandLook {
         val obs = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean, uri: Uri?) { look = IslandPrefs.read(ctx) }
         }
-        listOf(IslandPrefs.W, IslandPrefs.H, IslandPrefs.X, IslandPrefs.Y, IslandPrefs.POPUP, IslandPrefs.STYLE).forEach {
+        listOf(IslandPrefs.W, IslandPrefs.H, IslandPrefs.X, IslandPrefs.Y, IslandPrefs.POPUP, IslandPrefs.STYLE, IslandPrefs.OUTLINE).forEach {
             ctx.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, obs)
         }
         onDispose { ctx.contentResolver.unregisterContentObserver(obs) }

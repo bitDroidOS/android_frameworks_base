@@ -106,8 +106,8 @@ public final class DriftPixelProps {
             return;
         }
         if (PACKAGE_SNAP.equals(packageName)) {
-            // Snapchat: present the same certified stock Pixel the integrity check sees
-            if (getInt(context, SETTING_SNAP, 0) == 1) applyProfile(context);
+            // Snapchat: never touch its device info. Showing it a different phone than the one
+            // it registered (or than Play Integrity reports) breaks sign-in.
             return;
         }
         if (inList(context, packageName)) {
