@@ -111,8 +111,12 @@ constructor(
                 val h = context.resources.displayMetrics.heightPixels
                 connect(viewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, dp(12f))
                 connect(viewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, dp(12f))
-                connect(viewId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, (h * 0.40f).toInt())
-                constrainHeight(viewId, dp(210f))
+                // the card's bottom stays well above the under-display fingerprint reader
+                // (which sits around 70% down the screen on the Pixel 10)
+                val bottom = (h * 0.645f).toInt()
+                connect(viewId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP,
+                    (bottom - dp(222f)).coerceAtLeast(dp(180f)))
+                constrainHeight(viewId, dp(214f))
             } else {
                 // docked mini player: in the bottom row, between the two shortcut buttons
                 connect(viewId, ConstraintSet.START, R.id.start_button, ConstraintSet.END, gap)

@@ -72,7 +72,11 @@ class AxionVolumeDialog @Inject constructor(
             addPrivateFlags(WindowManager.LayoutParams.PRIVATE_FLAG_TRUSTED_OVERLAY)
             setType(WindowManager.LayoutParams.TYPE_VOLUME_OVERLAY)
             setWindowAnimations(-1)
-            attributes = attributes.apply { title = "AxionVolumeDialog" }
+            attributes = attributes.apply {
+                title = "AxionVolumeDialog"
+                // bitDroid: the Island volume panel draws right up around the camera
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
 
@@ -138,8 +142,14 @@ class AxionVolumeDialog @Inject constructor(
             com.android.systemui.axion.volume.ui.composable.BitVolume.style(context))
         private val bitStyleObserver = object : android.database.ContentObserver(
             android.os.Handler(android.os.Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                bitStyle.intValue = com.android.systemui.axion.volume.ui.composable.BitVolume.style(context)
+            override fun onChange(selfChange: Boolean) { refreshBitStyle() }
+        }
+
+        private fun refreshBitStyle() {
+            val st = com.android.systemui.axion.volume.ui.composable.BitVolume.style(context)
+            if (st != bitStyle.intValue) {
+                bitStyle.intValue = st
+                requestApplyInsets()
             }
         }
 
@@ -152,7 +162,7 @@ class AxionVolumeDialog @Inject constructor(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(12.dp),
+                                .padding(if (bitStyle.intValue == 1) 0.dp else 12.dp),
                             // bitDroid volume panels can sit at the top or bottom too
                             contentAlignment = com.android.systemui.axion.volume.ui.composable.bitVolumeAlignment(
                                 bitStyle.intValue, isLeftSide)
@@ -181,13 +191,18 @@ class AxionVolumeDialog @Inject constructor(
             clipToPadding = false
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
             addView(compose, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            // listen for the style for as long as the dialog exists (not only while it's showing)
+            context.contentResolver.registerContentObserver(
+                android.provider.Settings.System.getUriFor(
+                    com.android.systemui.axion.volume.ui.composable.BitVolume.KEY), false, bitStyleObserver)
             setOnApplyWindowInsetsListener { v, insets ->
                 val safe = insets.getInsets(
                     WindowInsets.Type.displayCutout() or
                         WindowInsets.Type.navigationBars() or
                         WindowInsets.Type.statusBars()
                 )
-                v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                // Island style: no top inset, so it can sit on the camera
+                v.setPadding(safe.left, if (bitStyle.intValue == 1) 0 else safe.top, safe.right, safe.bottom)
                 WindowInsets.CONSUMED
             }
         }
@@ -195,15 +210,12 @@ class AxionVolumeDialog @Inject constructor(
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             viewTreeObserver.addOnComputeInternalInsetsListener(this)
-            context.contentResolver.registerContentObserver(
-                android.provider.Settings.System.getUriFor(
-                    com.android.systemui.axion.volume.ui.composable.BitVolume.KEY), false, bitStyleObserver)
+            refreshBitStyle()
         }
 
         override fun onDetachedFromWindow() {
             super.onDetachedFromWindow()
             viewTreeObserver.removeOnComputeInternalInsetsListener(this)
-            context.contentResolver.unregisterContentObserver(bitStyleObserver)
         }
 
         override fun onComputeInternalInsets(info: ViewTreeObserver.InternalInsetsInfo) {

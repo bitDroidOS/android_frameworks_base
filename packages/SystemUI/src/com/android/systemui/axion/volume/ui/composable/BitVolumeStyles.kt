@@ -83,11 +83,8 @@ object BitVolume {
         runCatching { Settings.System.getInt(ctx.contentResolver, KEY, 0) }.getOrDefault(0).coerceIn(0, 5)
 }
 
-private fun AxionVolumeStreamModel.fraction(): Float {
-    val range = maxLevel - minLevel
-    if (range <= 0) return 0f
-    return ((level - minLevel) / range).coerceIn(0f, 1f)
-}
+// the stream's level is already 0..1 (the slider fraction), and setVolume takes 0..1 too
+private fun AxionVolumeStreamModel.fraction(): Float = level.coerceIn(0f, 1f)
 
 private fun AxionVolumeStreamModel.label(): String = when (streamType) {
     AudioManager.STREAM_MUSIC -> "Media"
@@ -108,7 +105,7 @@ fun BitVolumePanel(style: Int, viewModel: AxionVolumeDialogViewModel, uiState: A
     val s by rememberUpdatedState(stream)
     val set: (Float) -> Unit = { f ->
         val st = s
-        vm.setVolume(st.streamType, st.minLevel + f.coerceIn(0f, 1f) * (st.maxLevel - st.minLevel))
+        vm.setVolume(st.streamType, f.coerceIn(0f, 1f))
         vm.rescheduleTimeout()
     }
     val frac by animateFloatAsState(stream.fraction(), spring(dampingRatio = 0.9f, stiffness = 900f), label = "vol")
@@ -143,30 +140,39 @@ private fun Modifier.dragVertical(set: (Float) -> Unit): Modifier = this
 private fun IslandStyle(
     frac: Float, pct: Int, icon: Int, visible: Float, set: (Float) -> Unit, onIcon: () -> Unit,
 ) {
-    // grows out of the island: starts as a small pill and widens/drops into place
-    Row(
-        Modifier.padding(top = 4.dp)
+    // It IS the island: a black shape that starts at the camera and grows down and out of it.
+    // The camera sits in its top part; the controls sit in the row under the camera.
+    val ctx = LocalContext.current
+    val dens = ctx.resources.displayMetrics.density
+    val cut = remember { ctx.display?.cutout?.boundingRectTop?.takeIf { !it.isEmpty } }
+    val camTop = ((cut?.top ?: (8 * dens).toInt()) / dens).dp
+    val camBottom = ((cut?.bottom ?: (40 * dens).toInt()) / dens).dp
+    Column(
+        Modifier.padding(top = (camTop - 6.dp).coerceAtLeast(0.dp))
             .graphicsLayer {
-                scaleX = 0.4f + 0.6f * visible
-                scaleY = 0.6f + 0.4f * visible
-                alpha = visible
+                scaleX = 0.35f + 0.65f * visible
+                scaleY = 0.45f + 0.55f * visible
+                alpha = (visible * 3f).coerceAtMost(1f)
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
             }
-            .width(310.dp).height(58.dp).clip(RoundedCornerShape(29.dp)).background(Color.Black)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .width(320.dp).clip(RoundedCornerShape(30.dp)).background(Color.Black)
+            .padding(horizontal = 10.dp),
     ) {
-        Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF1E1E24)).clickable { onIcon() },
-            contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(camBottom - camTop + 10.dp))
+        Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF1E1E24)).clickable { onIcon() },
+                contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+            Box(Modifier.weight(1f).height(40.dp).padding(horizontal = 12.dp).dragHorizontal(set), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
+                Box(Modifier.fillMaxWidth(frac.coerceAtLeast(0.02f)).height(8.dp).clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF8AB4FF), Color.White))))
+            }
+            Text("$pct", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(36.dp).padding(end = 6.dp))
         }
-        Box(Modifier.weight(1f).height(42.dp).padding(horizontal = 12.dp).dragHorizontal(set), contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
-            Box(Modifier.fillMaxWidth(frac.coerceAtLeast(0.02f)).height(8.dp).clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(Color(0xFF8AB4FF), Color.White))))
-        }
-        Text("$pct", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(34.dp).padding(end = 6.dp))
+        Spacer(Modifier.height(6.dp))
     }
 }
 
